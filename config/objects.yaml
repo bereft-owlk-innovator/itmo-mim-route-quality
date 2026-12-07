@@ -1,0 +1,6 @@
+# Объекты расчётов. Даты выбраны из results/tables/active_trips_by_day.csv (колонка selected):
+# число рейсов максимально для дней своего типа, исключений в calendar_dates.txt нет,
+# календарь трактуется без учёта end_date (см. report/sections/03_task1.md).
+days:
+  weekday: "2026-12-08"   # вторник
+  weekend: "2026-12-12"   # суббота
