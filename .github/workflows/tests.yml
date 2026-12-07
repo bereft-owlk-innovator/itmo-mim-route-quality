@@ -15,13 +15,11 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version-file: .python-version
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
 
-      - name: Build sample GTFS feed
-        run: python make_sample_feed.py
+      - name: Install dependencies
+        run: uv sync
 
       - name: Run tests
-        run: python test_smoke.py
+        run: uv run pytest
