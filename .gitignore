@@ -1,2 +1,5 @@
 .DS_Store
 data/ru*
+__pycache__/
+.venv/
+data/sample_feed.zip

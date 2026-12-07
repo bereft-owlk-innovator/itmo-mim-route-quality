@@ -1,0 +1,9 @@
+[project]
+name = "itmo-mim-route-quality"
+version = "0.1.0"
+description = "Tools for exploring and evaluating GTFS route schedules"
+requires-python = ">=3.10"
+dependencies = []
+
+[tool.uv]
+package = false
