@@ -1,0 +1,6 @@
+problem_id,description,unit,records,trips,routes
+calendar_dates_service_without_calendar,service_id из calendar_dates.txt без строки в calendar.txt,calendar_dates row,0,0,0
+calendar_inverted_window,start_date позже end_date: по спецификации сервис не действует ни в один день,calendar row,1007,128652,544
+calendar_start_inside_window,start_date внутри окна ±14 дней: число рейсов растёт по дням,calendar row,279,41163,151
+calendar_trip_service_undefined,"service_id из trips.txt нет ни в calendar.txt, ни в calendar_dates.txt",service_id,0,0,0
+calendar_trip_service_without_calendar,service_id из trips.txt без строки в calendar.txt,service_id,0,0,0
