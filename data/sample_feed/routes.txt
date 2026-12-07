@@ -1,0 +1,4 @@
+route_id,agency_id,route_short_name,route_long_name,route_type
+R1,A,1,Вокзал — Парк,3
+R2,A,2,Центр — Завод,3
+R3,A,3,Рынок — Посёлок,0
