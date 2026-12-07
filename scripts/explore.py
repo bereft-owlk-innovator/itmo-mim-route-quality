@@ -12,7 +12,7 @@ import csv
 from collections import defaultdict
 from pathlib import Path
 
-from gtfs_tools import Feed, format_time, gaps
+from rq.gtfs_tools import Feed, format_time, gaps
 
 
 def main():
@@ -51,7 +51,7 @@ def main():
                   f"{format_time(times[0])}–{format_time(times[-1])}, {gap_text}")
         if a.csv:
             a.csv.parent.mkdir(parents=True, exist_ok=True)
-            with a.csv.open("w", newline="", encoding="utf-8-sig") as f:
+            with a.csv.open("w", newline="", encoding="utf-8") as f:
                 w = csv.writer(f)
                 w.writerow(["time", "time_hms", "route", "direction_id", "headsign", "trip_id"])
                 for d in deps:

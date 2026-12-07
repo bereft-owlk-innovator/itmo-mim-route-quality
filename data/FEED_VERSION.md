@@ -16,7 +16,7 @@
 Команда:
 
 ```bash
-uv run python explore.py data/2026-12-07/ru-spb-feed.zip --info
+uv run python scripts/explore.py data/2026-12-07/ru-spb-feed.zip --info
 ```
 
 Результат на зафиксированной версии:

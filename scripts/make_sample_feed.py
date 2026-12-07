@@ -7,7 +7,7 @@ import random
 import zipfile
 from pathlib import Path
 
-OUT = Path(__file__).resolve().parent / "data" / "sample_feed.zip"
+OUT = Path(__file__).resolve().parent.parent / "data" / "sample_feed.zip"
 
 
 def hms(sec):

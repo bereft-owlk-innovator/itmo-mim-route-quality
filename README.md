@@ -13,20 +13,22 @@
 Проверка фида:
 
 ```bash
-uv run python explore.py data/2026-12-07/ru-spb-feed.zip --info
+uv run python scripts/explore.py data/2026-12-07/ru-spb-feed.zip --info
 ```
 
 Пример поиска остановки:
 
 ```bash
-uv run python explore.py data/2026-12-07/ru-spb-feed.zip --find "купчино"
+uv run python scripts/explore.py data/2026-12-07/ru-spb-feed.zip --find "купчино"
 ```
 
 ## Разработка
 
-Собрать небольшой тестовый фид и запустить проверки:
+Установить зависимости и запустить проверки:
 
 ```bash
-uv run python make_sample_feed.py
-uv run python test_smoke.py
+uv sync && uv run pytest
 ```
+
+Структура репозитория, сигнатуры и правила оформления результатов — в
+[CONTRIBUTING.md](CONTRIBUTING.md).
