@@ -4,7 +4,7 @@
 
 | Путь | Назначение |
 | --- | --- |
-| `src/rq/` | библиотека: загрузка фида, политики, запись таблиц |
+| `src/rq/` | библиотека: загрузка фида, очистка (`clean.py`), политики, запись таблиц |
 | `src/rq/qa/` | проверки качества данных; каждая возвращает `Problem`, все проверки пишутся в общую `results/tables/qa_problems.csv` |
 | `scripts/` | исполняемые скрипты; каждый строит одну таблицу или один рисунок |
 | `tests/` | тесты pytest |
@@ -12,6 +12,7 @@
 | `results/tables/`, `results/figures/` | результаты скриптов, коммитятся в репозиторий |
 | `report/sections/` | разделы отчёта, ссылаются на файлы из `results/` |
 | `data/` | зафиксированный фид, см. [data/FEED_VERSION.md](data/FEED_VERSION.md); не редактируется |
+| `data/clean/` | очищенный фид и журнал `cleaning_log.csv`; строится `scripts/t1_clean.py`, не коммитится |
 
 Проверка перед коммитом: `uv sync && uv run pytest`. Зависимости добавляются только через
 `uv add <пакет>` (для разработки — `uv add --dev <пакет>`), `uv.lock` коммитится.
@@ -26,7 +27,7 @@ class Policy:
 DEFAULT_POLICY = Policy()
 
 # rq.feed
-def load_feed(policy: Policy, path: str | Path = DEFAULT_FEED) -> Feed: ...
+def load_feed(policy: Policy, path: str | Path = "clean") -> Feed: ...
 
 # rq.tables
 def write_csv(path: str | Path, columns: Sequence[str], rows: Iterable[Sequence]) -> Path: ...
@@ -34,11 +35,16 @@ def write_csv(path: str | Path, columns: Sequence[str], rows: Iterable[Sequence]
 
 - Любой расчёт получает фид только через `load_feed(policy)`; политика передаётся явно,
   скрытых глобальных настроек нет. Новая политика — новое значение `Policy`, а не флаг в скрипте.
+- По умолчанию `load_feed` читает очищенный фид `data/clean/` (`path="clean"`); если его нет, нужно
+  выполнить `uv run python scripts/t1_clean.py`. `path="raw"` — исходный архив без исправлений:
+  он нужен только проверкам качества данных (`rq.qa`) и сравнению «до/после очистки».
 - `Feed` (из `rq.gtfs_tools`) читает данные без исправлений. Время хранится в секундах
   от начала суток обслуживания и не обрезается до 24 часов.
 - Размножение рейсов по `frequencies.txt` выключено: один рейс из `trips.txt` — одно отправление
   на каждой остановке.
-- Исходный архив фида не изменяется; очищенные данные хранятся только в памяти или в `results/`.
+- Исходный архив фида не изменяется. Очистка — `rq.clean.clean_feed(src, dst)`: правила перечислены
+  в докстринге модуля, каждое исправление пишется в `data/clean/cleaning_log.csv`, повторный запуск
+  даёт те же файлы. Новое правило очистки добавляется вместе с тестом на малом фиде в `tests/test_clean.py`.
 
 ## Формат CSV
 
@@ -63,4 +69,4 @@ def write_csv(path: str | Path, columns: Sequence[str], rows: Iterable[Sequence]
 - раздел отчёта в `report/sections/` подключает результат по имени файла и не содержит чисел,
   которых нет в `results/`.
 
-Утилиты `scripts/explore.py` и `scripts/make_sample_feed.py` — не результаты и этому правилу не подчиняются.
+Утилиты `scripts/explore.py`, `scripts/make_sample_feed.py` и `scripts/t1_clean.py` (строит `data/clean/`) — не результаты и этому правилу не подчиняются.

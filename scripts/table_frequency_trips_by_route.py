@@ -10,7 +10,7 @@ COLUMNS = [
 
 
 def main():
-    feed = load_feed(DEFAULT_POLICY)
+    feed = load_feed(DEFAULT_POLICY, "raw")
     rows = []
     for entry in compare_typical_route_days(feed):
         baseline = entry.trips_without_expansion

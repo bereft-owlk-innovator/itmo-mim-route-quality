@@ -7,9 +7,19 @@ from rq.gtfs_tools import Feed
 from rq.policy import Policy
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_FEED = ROOT / "data" / "2026-12-07" / "ru-spb-feed.zip"
+RAW_FEED = ROOT / "data" / "2026-12-07" / "ru-spb-feed.zip"
+CLEAN_FEED = ROOT / "data" / "clean"
+SOURCES = {"raw": RAW_FEED, "clean": CLEAN_FEED}
 
 
-def load_feed(policy: Policy, path: str | Path = DEFAULT_FEED) -> Feed:
-    """Читает GTFS (zip или папку) и применяет политику. Исходный архив не меняется."""
+def load_feed(policy: Policy, path: str | Path = "clean") -> Feed:
+    """Читает GTFS (zip или папку) и применяет политику. Исходный архив не меняется.
+
+    "clean" — очищенный фид data/clean/ (строится `scripts/t1_clean.py`), "raw" — исходный архив
+    без исправлений; любое другое значение — путь к архиву или папке.
+    """
+    if isinstance(path, str) and path in SOURCES:
+        path = SOURCES[path]
+        if not path.exists():
+            raise FileNotFoundError(f"Нет {path}: сначала выполните `uv run python scripts/t1_clean.py`")
     return Feed(path, expand_frequencies=policy.frequencies != "keep_trips")

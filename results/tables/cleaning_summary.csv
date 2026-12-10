@@ -1,0 +1,5 @@
+rule,description,action,records,trips,routes
+calendar_open_end_date,end_date раньше start_date: end_date заменён на открытый,fix,1007,,
+frequencies_orphan,Строка frequencies.txt относится к удалённому или неизвестному рейсу,drop,3310,3310,28
+trip_duplicate,"Рейс повторяет остановки и времена более раннего рейса того же маршрута, сервиса и направления",drop,9,9,5
+trip_without_stop_times,Рейс без строк в stop_times.txt,drop,3957,3957,33
