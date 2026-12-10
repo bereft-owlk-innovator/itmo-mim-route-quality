@@ -20,6 +20,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 from typing import NamedTuple
+from rq.districts import Districts
 
 
 def parse_time(value: str) -> int | None:
@@ -75,6 +76,11 @@ class Feed:
         self.path = Path(path)
         self.expand_frequencies = expand_frequencies
         self.stops = {r["stop_id"]: r for r in self._read("stops.txt")}
+
+        d = Districts.load()
+        for _, stop in self.stops.items():
+            stop.update(district=d.at(float(stop['stop_lat']), float(stop['stop_lon'])))
+
         self.routes = {r["route_id"]: r for r in self._read("routes.txt")}
         self.trips = {r["trip_id"]: r for r in self._read("trips.txt")}
         self.calendar = {r["service_id"]: r for r in self._read("calendar.txt", required=False)}
@@ -87,6 +93,26 @@ class Feed:
                 (parse_time(r["start_time"]), parse_time(r["end_time"]), int(r["headway_secs"]))
             )
         self._stop_times = None
+
+    def stop_district(self, stop_id): return self.stops['stop_id']['district']
+
+    def write_stops_csv(self, name: str):
+        path = Path(name)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fields = ["stop_id", "stop_name", "stop_lat", "stop_lon", "district"]
+
+        rows = sorted(
+            self.stops.values(),
+            key=lambda s: (s.get("district") or "я", s.get("stop_name") or "", s.get("stop_id") or ""),
+        )
+        # utf-8-sig — чтобы Excel не ломал кириллицу; newline="" — без пустых строк в Windows
+        with path.open("w", newline="", encoding="utf-8-sig") as f:
+            w = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore")
+            w.writeheader()
+            for stop in rows:
+                w.writerow({k: (stop.get(k) if stop.get(k) is not None else "") for k in fields})
+        return path
+
 
     # ---------- чтение файлов ----------
     def _open(self, name: str):
