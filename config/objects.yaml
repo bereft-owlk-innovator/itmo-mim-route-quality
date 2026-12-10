@@ -4,3 +4,45 @@
 days:
   weekday: "2026-12-08"   # вторник
   weekend: "2026-12-12"   # суббота
+
+# Пары и окна для раздела 7. Идентификаторы относятся к архиву от 07.12.2026.
+journeys:
+  slack_s: 300
+  walk_radius_m: 300
+  walk_speed_m_s: 1.25
+  step_s: 60
+  profile: {start: "06:00:00", end: "24:00:00"}
+  windows:
+    morning: {start: "07:00:00", end: "10:00:00"}
+    evening: {start: "17:00:00", end: "20:00:00"}
+  pairs:
+    - id: parnas_grazhdanskiy
+      name: Парнас → Гражданский проспект
+      origin: "24558"
+      dest: "20110"
+      origin_district: Выборгский
+      dest_district: Калининский
+    - id: ozerki_muzhestva
+      name: Озерки → Площадь Мужества
+      origin: "2085"
+      dest: "2091"
+      origin_district: Выборгский
+      dest_district: Калининский
+    - id: akademicheskaya_finlyandskiy
+      name: Академическая → Финляндский вокзал
+      origin: "2057"
+      dest: "21725"
+      origin_district: Калининский
+      dest_district: Калининский
+    - id: kolpino_pontonnaya
+      name: Колпино, Ленинградская ул. → платформа Понтонная
+      origin: "24230"
+      dest: "17660"
+      origin_district: Колпинский
+      dest_district: Колпинский
+    - id: kolpino_rybatskoe
+      name: Колпино, Ленинградская ул. → Рыбацкое
+      origin: "24230"
+      dest: "3288"
+      origin_district: Колпинский
+      dest_district: Невский

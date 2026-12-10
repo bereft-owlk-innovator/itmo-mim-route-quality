@@ -41,21 +41,25 @@ uv sync && uv run pytest
 Структура репозитория, сигнатуры и правила оформления результатов — в
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
-### Движок поездок с пересадкой
+### Поездки с пересадкой
 
-`journey(feed, origin, dest, t_depart, slack_s, day=day)` принимает `stop_id`
-и секунды от начала даты обслуживания. Для серии запросов на одну дату
+Пары, даты, окна и параметры перехода заданы в
+[config/objects.yaml](config/objects.yaml). Расчёт использует очищенный фид
+из `data/clean/` с политикой `keep_trips`.
+
+```bash
+uv run python scripts/t1_clean.py
+uv run python scripts/table_journey_synthetic.py
+uv run python scripts/table_journey_profiles.py
+uv run python scripts/table_journey_comparison.py
+uv run python scripts/figure_journey_parnas_grazhdanskiy.py
+uv run python scripts/figure_journey_kolpino_rybatskoe.py
+```
+
+[Раздел 7 отчёта](report/sections/07_task5.md) описывает допустимую поездку,
+результаты для пяти пар и ограничения модели. Для поиска одной поездки
+`journey(feed, origin, dest, t_depart, slack_s, day=day)` принимает `stop_id` и
+секунды от начала даты обслуживания. Для серии запросов на одну дату
 `JourneyPlanner(feed, day).profiles(origin, dest, slack_s)` строит профили для
 прямого варианта и одной пересадки. `profile.at(t_depart)` возвращает поездку
 с минимальным временем прибытия или `None`.
-[Определение допустимой поездки](report/sections/07_task5.md)
-
-
-### Проверка показателей поездок
-
-Контрольные расписания и определения показателей описаны в
-[карточках поездки](report/sections/02_journey_cards.md).
-
-```bash
-uv run python scripts/table_journey_synthetic.py
-```
