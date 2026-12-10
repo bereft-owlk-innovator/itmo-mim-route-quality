@@ -49,3 +49,13 @@ uv sync && uv run pytest
 прямого варианта и одной пересадки. `profile.at(t_depart)` возвращает поездку
 с минимальным временем прибытия или `None`.
 [Определение допустимой поездки](report/sections/07_task5.md)
+
+
+### Проверка показателей поездок
+
+Контрольные расписания и определения показателей описаны в
+[карточках поездки](report/sections/02_journey_cards.md).
+
+```bash
+uv run python scripts/table_journey_synthetic.py
+```
