@@ -22,6 +22,14 @@ uv run python scripts/explore.py data/2026-12-07/ru-spb-feed.zip --info
 uv run python scripts/explore.py data/2026-12-07/ru-spb-feed.zip --find "купчино"
 ```
 
+Очищенный фид строится из архива командой (данные в `data/clean/` не коммитятся):
+
+```bash
+uv run python scripts/t1_clean.py
+```
+
+Расчёты по умолчанию читают `data/clean/`, проверки качества — исходный архив.
+
 ## Разработка
 
 Установить зависимости и запустить проверки:

@@ -7,7 +7,7 @@ COLUMNS = ["date", "weekday", "selected", "trips_spec", "routes_spec", "trips_ig
 
 
 def main():
-    feed = load_feed(DEFAULT_POLICY)
+    feed = load_feed(DEFAULT_POLICY, "raw")
     spec = active_trips_by_day(feed, FEED_DATE, mode="spec")
     relaxed = active_trips_by_day(feed, FEED_DATE, mode="ignore_end_date")
     weekday, weekend = pick_typical_days(feed, relaxed, FEED_DATE)

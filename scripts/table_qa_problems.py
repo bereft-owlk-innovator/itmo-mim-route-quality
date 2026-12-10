@@ -6,7 +6,7 @@ from rq.qa.frequencies import check_frequencies
 
 
 def main():
-    feed = load_feed(DEFAULT_POLICY)
+    feed = load_feed(DEFAULT_POLICY, "raw")
     problems = check_calendar(feed, FEED_DATE) + check_frequencies(feed)
     print(write_problems(problems))
 
