@@ -4,3 +4,15 @@ calendar_inverted_window,start_date позже end_date: по специфика
 calendar_start_inside_window,start_date внутри окна ±14 дней: число рейсов растёт по дням,calendar row,279,41163,151
 calendar_trip_service_undefined,"service_id из trips.txt нет ни в calendar.txt, ни в calendar_dates.txt",service_id,0,0,0
 calendar_trip_service_without_calendar,service_id из trips.txt без строки в calendar.txt,service_id,0,0,0
+frequencies_duplicate_keys,"Повтор ключа (trip_id, start_time)",frequencies row,0,0,0
+frequencies_duplicate_rows,Полностью одинаковые строки,frequencies row,0,0,0
+frequencies_exact_end_on_grid,Для exact_times = 1 конец окна совпадает с шагом отправлений,frequencies row,0,0,0
+frequencies_exact_times_empty,exact_times пуст или отсутствует,frequencies row,0,0,0
+frequencies_exact_times_invalid,Недопустимое значение exact_times,frequencies row,0,0,0
+frequencies_exact_times_one,exact_times = 1: расписание с равным шагом,frequencies row,0,0,0
+frequencies_exact_times_zero,exact_times = 0: интервальное обслуживание,frequencies row,109364,109364,356
+frequencies_invalid_window,"Некорректное время, окно, headway_secs или лишние поля",frequencies row,0,0,0
+frequencies_overlapping_windows,Окна одного trip_id пересекаются,frequencies row,0,0,0
+frequencies_shared_windows,"Одно окно и интервал у разных trip_id маршрута, направления и сервиса",frequencies row,109363,109363,356
+frequencies_trip_undefined,trip_id отсутствует в trips.txt,frequencies row,0,0,0
+frequencies_unusual_headway,Положительный интервал вне 60–7200 секунд,frequencies row,0,0,0

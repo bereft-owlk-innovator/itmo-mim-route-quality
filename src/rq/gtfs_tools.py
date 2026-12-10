@@ -18,6 +18,7 @@ import io
 import zipfile
 from collections import defaultdict
 from dataclasses import dataclass
+from functools import cached_property
 from pathlib import Path
 from typing import NamedTuple
 
@@ -81,12 +82,21 @@ class Feed:
         self.calendar_dates = defaultdict(dict)
         for r in self._read("calendar_dates.txt", required=False):
             self.calendar_dates[r["service_id"]][r["date"]] = r["exception_type"]
-        self.frequencies = defaultdict(list)
-        for r in self._read("frequencies.txt", required=False):
-            self.frequencies[r["trip_id"]].append(
-                (parse_time(r["start_time"]), parse_time(r["end_time"]), int(r["headway_secs"]))
-            )
         self._stop_times = None
+
+    @cached_property
+    def frequency_rows(self) -> list[dict[str, str]]:
+        """Исходные строки, включая exact_times и значения, требующие проверки."""
+        return self._read("frequencies.txt", required=False)
+
+    @cached_property
+    def frequencies(self) -> dict[str, list[tuple[int | None, int | None, int]]]:
+        windows = defaultdict(list)
+        for row in self.frequency_rows:
+            windows[row["trip_id"]].append(
+                (parse_time(row["start_time"]), parse_time(row["end_time"]), int(row["headway_secs"]))
+            )
+        return windows
 
     # ---------- чтение файлов ----------
     def _open(self, name: str):
