@@ -85,6 +85,11 @@ class Feed:
         self._stop_times = None
 
     @cached_property
+    def transfer_rows(self) -> list[dict[str, str]]:
+        """Исходные правила пересадок. Таблица может отсутствовать."""
+        return self._read("transfers.txt", required=False)
+
+    @cached_property
     def frequency_rows(self) -> list[dict[str, str]]:
         """Исходные строки, включая exact_times и значения, требующие проверки."""
         return self._read("frequencies.txt", required=False)
@@ -123,6 +128,7 @@ class Feed:
         """trip_id -> список остановок рейса по возрастанию stop_sequence (загружается лениво)."""
         if self._stop_times is None:
             by_trip = defaultdict(list)
+            no_pickup, no_drop_off = set(), set()
             handle = self._open("stop_times.txt")
             if handle is None:
                 raise FileNotFoundError("В фиде нет файла stop_times.txt")
@@ -131,12 +137,28 @@ class Feed:
                 header = next(reader)
                 i_trip, i_stop, i_seq = header.index("trip_id"), header.index("stop_id"), header.index("stop_sequence")
                 i_arr, i_dep = header.index("arrival_time"), header.index("departure_time")
+                i_pickup = header.index("pickup_type") if "pickup_type" in header else None
+                i_drop_off = header.index("drop_off_type") if "drop_off_type" in header else None
                 for r in reader:
-                    by_trip[r[i_trip]].append(StopTime(r[i_stop], int(r[i_seq]), parse_time(r[i_arr]), parse_time(r[i_dep])))
+                    trip_id, seq = r[i_trip], int(r[i_seq])
+                    by_trip[trip_id].append(StopTime(
+                        r[i_stop], seq, parse_time(r[i_arr]), parse_time(r[i_dep])
+                    ))
+                    if i_pickup is not None and i_pickup < len(r) and r[i_pickup] not in ("", "0"):
+                        no_pickup.add((trip_id, seq))
+                    if i_drop_off is not None and i_drop_off < len(r) and r[i_drop_off] not in ("", "0"):
+                        no_drop_off.add((trip_id, seq))
             for rows in by_trip.values():
                 rows.sort(key=lambda x: x.seq)
+            self._no_pickup = frozenset(no_pickup)
+            self._no_drop_off = frozenset(no_drop_off)
             self._stop_times = dict(by_trip)
         return self._stop_times
+
+    def stop_restrictions(self) -> tuple[frozenset[tuple[str, int]], frozenset[tuple[str, int]]]:
+        """Пары (trip_id, stop_sequence) без обычной посадки и высадки соответственно."""
+        _ = self.stop_times
+        return self._no_pickup, self._no_drop_off
 
     # ---------- календарь ----------
     @staticmethod
