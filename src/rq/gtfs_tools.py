@@ -79,7 +79,7 @@ class Feed:
 
         d = Districts.load()
         for _, stop in self.stops.items():
-            stop.update(district=d.at(float(stop['stop_lat']), float(stop['stop_lon'])))
+            stop.update(district=d.for_stop(stop)[0])
 
         self.routes = {r["route_id"]: r for r in self._read("routes.txt")}
         self.trips = {r["trip_id"]: r for r in self._read("trips.txt")}
@@ -94,7 +94,7 @@ class Feed:
             )
         self._stop_times = None
 
-    def stop_district(self, stop_id): return self.stops['stop_id']['district']
+    def stop_district(self, stop_id): return self.stops[stop_id]['district']
 
     def write_stops_csv(self, name: str):
         path = Path(name)
@@ -106,12 +106,8 @@ class Feed:
             key=lambda s: (s.get("district") or "я", s.get("stop_name") or "", s.get("stop_id") or ""),
         )
         # utf-8-sig — чтобы Excel не ломал кириллицу; newline="" — без пустых строк в Windows
-        with path.open("w", newline="", encoding="utf-8-sig") as f:
-            w = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore")
-            w.writeheader()
-            for stop in rows:
-                w.writerow({k: (stop.get(k) if stop.get(k) is not None else "") for k in fields})
-        return path
+        from rq.tables import write_csv
+        return write_csv(path, fields, ([stop.get(k) for k in fields] for stop in rows))
 
 
     # ---------- чтение файлов ----------

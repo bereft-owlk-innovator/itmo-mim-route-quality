@@ -14,7 +14,7 @@ import json
 import math
 from pathlib import Path
 
-DISTRICTS_PATH = Path('data/spb_districts.geojson')
+DISTRICTS_PATH = Path(__file__).resolve().parents[2] / 'data' / 'spb_districts.geojson'
 
 
 def _iter_polygons(geom: dict):
@@ -158,9 +158,3 @@ class Districts:
 def district_for_stop(stop: dict, districts: Districts, fallback_m: float = 1000.0) -> str:
     """Район Санкт-Петербурга для остановки (строка stops.txt) или '' если не определён."""
     return districts.for_stop(stop, fallback_m)[0]
-
-
-if __name__ == "__main__":
-    import sys
-    d = Districts.load(sys.argv[1])
-    print(d.at(float(sys.argv[2]), float(sys.argv[3])))
