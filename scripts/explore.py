@@ -23,7 +23,7 @@ def main():
     p.add_argument("--stop", help="stop_id остановки")
     p.add_argument("--date", help="дата обслуживания ГГГГ-ММ-ДД")
     p.add_argument("--csv", type=Path, help="сохранить отправления в CSV")
-    p.add_argument("--stop-csv", type=Path, help="сохранить отправления в CSV")
+    p.add_argument("--stop-csv", type=Path, help="сохранить остановки в CSV")
     p.add_argument("--no-expand-frequencies", action="store_true",
                    help="не размножать рейсы по frequencies.txt")
     a = p.parse_args()
