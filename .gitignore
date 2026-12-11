@@ -3,3 +3,4 @@ data/ru*
 __pycache__/
 .venv/
 data/sample_feed.zip
+data/clean/
