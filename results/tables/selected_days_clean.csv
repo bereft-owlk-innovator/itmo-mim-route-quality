@@ -1,0 +1,3 @@
+day_type,date,trips_raw,routes_raw,trips_clean,routes_clean
+weekday,2026-12-08,74393,542,72016,542
+weekend,2026-12-12,57946,528,56075,528
