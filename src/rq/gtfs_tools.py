@@ -214,7 +214,7 @@ class Feed:
         r = self.routes.get(route_id, {})
         return r.get("route_short_name") or r.get("route_long_name") or route_id
 
-    def _trip_instances(self, trip_id: str):
+    def trip_shifts(self, trip_id: str):
         """Сдвиги рейса во времени: [0] для обычного рейса, несколько для frequencies.txt."""
         windows = self.frequencies.get(trip_id) if self.expand_frequencies else None
         if not windows:
@@ -248,7 +248,7 @@ class Feed:
                 if t is None:
                     continue
                 trip = self.trips[trip_id]
-                for shift in self._trip_instances(trip_id):
+                for shift in self.trip_shifts(trip_id):
                     by_stop[row.stop_id].append(Departure(
                         time=t + shift, route_id=trip["route_id"],
                         route_name=self.route_name(trip["route_id"]), trip_id=trip_id,

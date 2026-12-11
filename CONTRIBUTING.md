@@ -23,7 +23,7 @@
 # rq.policy
 @dataclass(frozen=True)
 class Policy:
-    frequencies: str = "keep_trips"   # рейсы не размножаются по frequencies.txt
+    frequencies: str = "keep_trips"   # или "expand_frequencies": размножение рейсов по frequencies.txt
 DEFAULT_POLICY = Policy()
 
 # rq.feed
