@@ -23,6 +23,7 @@ def main():
     p.add_argument("--stop", help="stop_id остановки")
     p.add_argument("--date", help="дата обслуживания ГГГГ-ММ-ДД")
     p.add_argument("--csv", type=Path, help="сохранить отправления в CSV")
+    p.add_argument("--stop-csv", type=Path, help="сохранить остановки в CSV")
     p.add_argument("--no-expand-frequencies", action="store_true",
                    help="не размножать рейсы по frequencies.txt")
     a = p.parse_args()
@@ -35,6 +36,8 @@ def main():
     if a.find:
         for s in feed.find_stops(a.find)[:50]:
             print(f"{s['stop_id']:>12}  {s.get('stop_name', '')}  ({s.get('stop_lat')}, {s.get('stop_lon')})")
+    if a.stop_csv:
+        feed.write_stops_csv(a.stop_csv)
     if a.stop:
         if not a.date:
             p.error("для --stop нужна --date")

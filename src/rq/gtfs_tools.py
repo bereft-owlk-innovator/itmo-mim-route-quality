@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
 from typing import NamedTuple
+from rq.districts import Districts
 
 
 def parse_time(value: str) -> int | None:
@@ -76,6 +77,11 @@ class Feed:
         self.path = Path(path)
         self.expand_frequencies = expand_frequencies
         self.stops = {r["stop_id"]: r for r in self._read("stops.txt")}
+
+        d = Districts.load()
+        for _, stop in self.stops.items():
+            stop.update(district=d.for_stop(stop)[0])
+
         self.routes = {r["route_id"]: r for r in self._read("routes.txt")}
         self.trips = {r["trip_id"]: r for r in self._read("trips.txt")}
         self.calendar = {r["service_id"]: r for r in self._read("calendar.txt", required=False)}
@@ -83,6 +89,21 @@ class Feed:
         for r in self._read("calendar_dates.txt", required=False):
             self.calendar_dates[r["service_id"]][r["date"]] = r["exception_type"]
         self._stop_times = None
+
+    def stop_district(self, stop_id): return self.stops[stop_id]['district']
+
+    def write_stops_csv(self, name: str):
+        path = Path(name)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fields = ["stop_id", "stop_name", "stop_lat", "stop_lon", "district"]
+
+        rows = sorted(
+            self.stops.values(),
+            key=lambda s: (s.get("district") or "я", s.get("stop_name") or "", s.get("stop_id") or ""),
+        )
+        # utf-8-sig — чтобы Excel не ломал кириллицу; newline="" — без пустых строк в Windows
+        from rq.tables import write_csv
+        return write_csv(path, fields, ([stop.get(k) for k in fields] for stop in rows))
 
     @cached_property
     def transfer_rows(self) -> list[dict[str, str]]:
