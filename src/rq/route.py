@@ -38,12 +38,13 @@ def direction_series(feed, days, windows, route_ids):
                 continue
             seen = set()
             for row in feed.stop_times.get(tid, ())[:-1]:
-                if row.dep is None or row.stop_id not in feed.stops:
+                t = row.dep if row.dep is not None else row.arr
+                if t is None or row.stop_id not in feed.stops:
                     continue
-                event = (row.stop_id, row.seq, row.dep)
+                event = (row.stop_id, row.seq, t)
                 if event not in seen:
                     seen.add(event)
-                    times[rid, direction, row.stop_id][kind].append(row.dep)
+                    times[rid, direction, row.stop_id][kind].append(t)
 
     anchor = {}
     scores = {}
@@ -61,6 +62,8 @@ def direction_series(feed, days, windows, route_ids):
 
     missing = route_ids - {rid for rid, _ in anchor}
     if missing:
-        raise ValueError(f"Нет пригодных отправлений с direction_id 0/1 для маршрутов: {sorted(missing)}")
+        raise ValueError(
+            f"Нет пригодных отправлений с direction_id 0/1 для маршрутов: {sorted(missing)}"
+        )
 
     return {key: times[key] for key in anchor.values()}
