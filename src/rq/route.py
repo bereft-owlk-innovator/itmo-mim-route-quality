@@ -1,0 +1,66 @@
+from collections import defaultdict
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class RouteMetrics:
+    departures: int
+    max_gap_s: int
+    truncated_wait_s: float
+
+
+def route_metrics(departures, start: int, end: int) -> RouteMetrics:
+    """Времена в секундах от начала даты обслуживания; окно [start, end)."""
+    if not 0 <= start < end:
+        raise ValueError("Некорректное окно")
+
+    inside = sorted(time for time in departures if start <= time < end)
+    points = [start, *inside, end]
+    gaps = [right - left for left, right in zip(points, points[1:])]
+    return RouteMetrics(
+        len(inside),
+        max(gaps),
+        sum(gap * gap for gap in gaps) / (2 * (end - start)),
+    )
+
+
+def direction_series(feed, days, windows, route_ids):
+    """По одному фиксированному stop_id на направление, затем ряд на каждую дату."""
+    if feed.expand_frequencies:
+        raise ValueError("Этот расчёт реализует только политику keep_trips")
+
+    times = defaultdict(lambda: defaultdict(list))
+    for kind, day in days.items():
+        for tid in feed.active_trips(day):
+            trip = feed.trips[tid]
+            rid, direction = trip["route_id"], trip.get("direction_id", "")
+            if rid not in route_ids or direction not in ("0", "1"):
+                continue
+            seen = set()
+            for row in feed.stop_times.get(tid, ())[:-1]:
+                if row.dep is None or row.stop_id not in feed.stops:
+                    continue
+                event = (row.stop_id, row.seq, row.dep)
+                if event not in seen:
+                    seen.add(event)
+                    times[rid, direction, row.stop_id][kind].append(row.dep)
+
+    anchor = {}
+    scores = {}
+    for key, by_day in sorted(times.items()):
+        counts = [
+            sum(start <= time < end for time in by_day.get(kind, ()))
+            for kind in days
+            for start, end in windows.values()
+        ]
+        rank = (sum(n > 0 for n in counts), sum(counts))
+        direction_key = key[:2]
+        if direction_key not in scores or rank > scores[direction_key]:
+            scores[direction_key] = rank
+            anchor[direction_key] = key
+
+    missing = route_ids - {rid for rid, _ in anchor}
+    if missing:
+        raise ValueError(f"Нет пригодных отправлений с direction_id 0/1 для маршрутов: {sorted(missing)}")
+
+    return {key: times[key] for key in anchor.values()}
