@@ -10,12 +10,15 @@ from rq.route import direction_series, route_metrics
 class FakeFeed:
     """Минимальный загрузчик для direction_series: без чтения файлов."""
 
-    def __init__(self, trips, stop_times, stops, active_by_day, expand_frequencies=False):
+    def __init__(self, trips, stop_times, stops, active_by_day, shifts=None):
         self.trips = trips
         self.stop_times = stop_times
         self.stops = stops
         self._active_by_day = active_by_day
-        self.expand_frequencies = expand_frequencies
+        self._shifts = shifts or {}
+
+    def trip_shifts(self, trip_id):
+        return self._shifts.get(trip_id, [0])
 
     def active_trips(self, day):
         return list(self._active_by_day.get(day, ()))
@@ -56,10 +59,22 @@ def test_synthetic(minutes, expected):
 
 # ---------- direction_series ----------
 
-def test_direction_series_rejects_expanded_frequencies():
-    feed = FakeFeed({}, {}, {}, {}, expand_frequencies=True)
-    with pytest.raises(ValueError, match="keep_trips"):
-        direction_series(feed, {}, {}, set())
+def test_direction_series_applies_trip_shifts_and_fixed_anchors():
+    trips = {"t1": {"route_id": "R1", "direction_id": "0"}}
+    stop_times = {
+        "t1": [
+            StopTime("S1", 1, parse_time("08:00:00"), parse_time("08:00:00")),
+            StopTime("S2", 2, parse_time("08:05:00"), parse_time("08:05:00")),
+            StopTime("S3", 3, parse_time("08:10:00"), parse_time("08:10:00")),
+        ]
+    }
+    stops = {"S1": {}, "S2": {}, "S3": {}}
+    day = date(2026, 12, 8)
+    feed = FakeFeed(trips, stop_times, stops, {day: ["t1"]}, shifts={"t1": [0, 600]})
+
+    series = direction_series(feed, {"d": day}, {"all": (0, 86400)}, {"R1"}, anchors=[("R1", "0", "S2")])
+
+    assert series == {("R1", "0", "S2"): {"d": [parse_time("08:05:00"), parse_time("08:15:00")]}}
 
 
 def test_direction_series_excludes_terminal_stop():

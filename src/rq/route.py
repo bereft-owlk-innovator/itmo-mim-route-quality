@@ -24,11 +24,13 @@ def route_metrics(departures, start: int, end: int) -> RouteMetrics:
     )
 
 
-def direction_series(feed, days, windows, route_ids):
-    """По одному фиксированному stop_id на направление, затем ряд на каждую дату."""
-    if feed.expand_frequencies:
-        raise ValueError("Этот расчёт реализует только политику keep_trips")
+def direction_series(feed, days, windows, route_ids, anchors=None):
+    """По одному фиксированному stop_id на направление, затем ряд на каждую дату.
 
+    Рейсы размножаются по политике фида (`feed.trip_shifts`). `anchors` — ключи
+    (route_id, direction_id, stop_id), выбранные раньше: так две политики сравниваются
+    на одной и той же остановке.
+    """
     times = defaultdict(lambda: defaultdict(list))
     for kind, day in days.items():
         for tid in feed.active_trips(day):
@@ -37,14 +39,19 @@ def direction_series(feed, days, windows, route_ids):
             if rid not in route_ids or direction not in ("0", "1"):
                 continue
             seen = set()
+            shifts = feed.trip_shifts(tid)
             for row in feed.stop_times.get(tid, ())[:-1]:
                 t = row.dep if row.dep is not None else row.arr
                 if t is None or row.stop_id not in feed.stops:
                     continue
-                event = (row.stop_id, row.seq, t)
-                if event not in seen:
-                    seen.add(event)
-                    times[rid, direction, row.stop_id][kind].append(t)
+                for shift in shifts:
+                    event = (row.stop_id, row.seq, t + shift)
+                    if event not in seen:
+                        seen.add(event)
+                        times[rid, direction, row.stop_id][kind].append(t + shift)
+
+    if anchors is not None:
+        return {key: times[key] for key in anchors}
 
     anchor = {}
     scores = {}

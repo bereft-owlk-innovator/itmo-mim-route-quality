@@ -14,7 +14,7 @@ def test_frequency_counts_match_loader_on_valid_windows():
     comparisons = {row.route_id: row for row in compare_route_days(feed, (day,))}
     expanded_feed = Feed(SAMPLE_FEED)
     assert comparisons["R3"].trips_without_expansion == 1
-    assert comparisons["R3"].trips_with_expansion == len(expanded_feed._trip_instances("R3_tpl")) == 53
+    assert comparisons["R3"].trips_with_expansion == len(expanded_feed.trip_shifts("R3_tpl")) == 53
     assert comparisons["R1"].trips_with_expansion == comparisons["R1"].trips_without_expansion
     checks = {p.problem_id: p.records for p in check_frequencies(feed)}
     assert checks["frequencies_overlapping_windows"] == 0
