@@ -19,13 +19,13 @@ import zipfile
 import math
 from collections import defaultdict, Counter
 from dataclasses import dataclass
+from functools import cached_property
 from pathlib import Path
 from typing import NamedTuple
 from rq.districts import Districts
 import networkx as nx
 
 TARGET_DISTRICTS = ["Выборгский район", "Калининский район", "Колпинский район"]
-
 
 def parse_time(value: str) -> int | None:
     """'25:07:30' -> 90450 секунд. Пустая строка -> None."""
@@ -100,11 +100,6 @@ class Feed:
         self.calendar_dates = defaultdict(dict)
         for r in self._read("calendar_dates.txt", required=False):
             self.calendar_dates[r["service_id"]][r["date"]] = r["exception_type"]
-        self.frequencies = defaultdict(list)
-        for r in self._read("frequencies.txt", required=False):
-            self.frequencies[r["trip_id"]].append(
-                (parse_time(r["start_time"]), parse_time(r["end_time"]), int(r["headway_secs"]))
-            )
         self._stop_times = None
 
     def stop_district(self, stop_id): return self.stops[stop_id]['district']
@@ -122,6 +117,24 @@ class Feed:
         from rq.tables import write_csv
         return write_csv(path, fields, ([stop.get(k) for k in fields] for stop in rows))
 
+    @cached_property
+    def transfer_rows(self) -> list[dict[str, str]]:
+        """Исходные правила пересадок. Таблица может отсутствовать."""
+        return self._read("transfers.txt", required=False)
+
+    @cached_property
+    def frequency_rows(self) -> list[dict[str, str]]:
+        """Исходные строки, включая exact_times и значения, требующие проверки."""
+        return self._read("frequencies.txt", required=False)
+
+    @cached_property
+    def frequencies(self) -> dict[str, list[tuple[int | None, int | None, int]]]:
+        windows = defaultdict(list)
+        for row in self.frequency_rows:
+            windows[row["trip_id"]].append(
+                (parse_time(row["start_time"]), parse_time(row["end_time"]), int(row["headway_secs"]))
+            )
+        return windows
 
     # ---------- чтение файлов ----------
     def _open(self, name: str):
@@ -148,6 +161,7 @@ class Feed:
         """trip_id -> список остановок рейса по возрастанию stop_sequence (загружается лениво)."""
         if self._stop_times is None:
             by_trip = defaultdict(list)
+            no_pickup, no_drop_off = set(), set()
             handle = self._open("stop_times.txt")
             if handle is None:
                 raise FileNotFoundError("В фиде нет файла stop_times.txt")
@@ -156,12 +170,28 @@ class Feed:
                 header = next(reader)
                 i_trip, i_stop, i_seq = header.index("trip_id"), header.index("stop_id"), header.index("stop_sequence")
                 i_arr, i_dep = header.index("arrival_time"), header.index("departure_time")
+                i_pickup = header.index("pickup_type") if "pickup_type" in header else None
+                i_drop_off = header.index("drop_off_type") if "drop_off_type" in header else None
                 for r in reader:
-                    by_trip[r[i_trip]].append(StopTime(r[i_stop], int(r[i_seq]), parse_time(r[i_arr]), parse_time(r[i_dep])))
+                    trip_id, seq = r[i_trip], int(r[i_seq])
+                    by_trip[trip_id].append(StopTime(
+                        r[i_stop], seq, parse_time(r[i_arr]), parse_time(r[i_dep])
+                    ))
+                    if i_pickup is not None and i_pickup < len(r) and r[i_pickup] not in ("", "0"):
+                        no_pickup.add((trip_id, seq))
+                    if i_drop_off is not None and i_drop_off < len(r) and r[i_drop_off] not in ("", "0"):
+                        no_drop_off.add((trip_id, seq))
             for rows in by_trip.values():
                 rows.sort(key=lambda x: x.seq)
+            self._no_pickup = frozenset(no_pickup)
+            self._no_drop_off = frozenset(no_drop_off)
             self._stop_times = dict(by_trip)
         return self._stop_times
+
+    def stop_restrictions(self) -> tuple[frozenset[tuple[str, int]], frozenset[tuple[str, int]]]:
+        """Пары (trip_id, stop_sequence) без обычной посадки и высадки соответственно."""
+        _ = self.stop_times
+        return self._no_pickup, self._no_drop_off
 
     # ---------- календарь ----------
     @staticmethod
@@ -196,7 +226,7 @@ class Feed:
         r = self.routes.get(route_id, {})
         return r.get("route_short_name") or r.get("route_long_name") or route_id
 
-    def _trip_instances(self, trip_id: str):
+    def trip_shifts(self, trip_id: str):
         """Сдвиги рейса во времени: [0] для обычного рейса, несколько для frequencies.txt."""
         windows = self.frequencies.get(trip_id) if self.expand_frequencies else None
         if not windows:
@@ -230,7 +260,7 @@ class Feed:
                 if t is None:
                     continue
                 trip = self.trips[trip_id]
-                for shift in self._trip_instances(trip_id):
+                for shift in self.trip_shifts(trip_id):
                     by_stop[row.stop_id].append(Departure(
                         time=t + shift, route_id=trip["route_id"],
                         route_name=self.route_name(trip["route_id"]), trip_id=trip_id,

@@ -5,7 +5,9 @@ from dataclasses import dataclass
 
 # "keep_trips" — каждый рейс из trips.txt учитывается один раз по своему stop_times.txt,
 # записи frequencies.txt не размножают рейсы.
-FREQUENCIES_MODES = ("keep_trips",)
+# "expand_frequencies" — буквальное чтение спецификации: рейс с записью в frequencies.txt
+# заменяется отправлениями с шагом headway_secs внутри окна [start_time, end_time).
+FREQUENCIES_MODES = ("keep_trips", "expand_frequencies")
 
 
 @dataclass(frozen=True)

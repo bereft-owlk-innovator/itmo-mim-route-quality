@@ -22,6 +22,14 @@ uv run python scripts/explore.py data/2026-12-07/ru-spb-feed.zip --info
 uv run python scripts/explore.py data/2026-12-07/ru-spb-feed.zip --find "купчино"
 ```
 
+Очищенный фид строится из архива командой (данные в `data/clean/` не коммитятся):
+
+```bash
+uv run python scripts/t1_clean.py
+```
+
+Расчёты по умолчанию читают `data/clean/`, проверки качества — исходный архив.
+
 ## Разработка
 
 Установить зависимости и запустить проверки:
@@ -32,3 +40,12 @@ uv sync && uv run pytest
 
 Структура репозитория, сигнатуры и правила оформления результатов — в
 [CONTRIBUTING.md](CONTRIBUTING.md).
+
+### Движок поездок с пересадкой
+
+`journey(feed, origin, dest, t_depart, slack_s, day=day)` принимает `stop_id`
+и секунды от начала даты обслуживания. Для серии запросов на одну дату
+`JourneyPlanner(feed, day).profiles(origin, dest, slack_s)` строит профили для
+прямого варианта и одной пересадки. `profile.at(t_depart)` возвращает поездку
+с минимальным временем прибытия или `None`.
+[Определение допустимой поездки](report/sections/07_task5.md)
