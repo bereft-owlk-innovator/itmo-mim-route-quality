@@ -16,13 +16,16 @@ import csv
 import datetime as dt
 import io
 import zipfile
-from collections import defaultdict
+import math
+from collections import defaultdict, Counter
 from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
 from typing import NamedTuple
 from rq.districts import Districts
+import networkx as nx
 
+TARGET_DISTRICTS = ["Выборгский район", "Калининский район", "Колпинский район"]
 
 def parse_time(value: str) -> int | None:
     """'25:07:30' -> 90450 секунд. Пустая строка -> None."""
@@ -38,6 +41,15 @@ def format_time(seconds: int | float | None) -> str:
         return "--:--"
     seconds = int(round(seconds))
     return f"{seconds // 3600:02d}:{seconds % 3600 // 60:02d}:{seconds % 60:02d}"
+
+def node_id(key) -> str:
+    return f"{key[0]}|{key[1]}"
+
+def haversine_m(lat1, lon1, lat2, lon2) -> float:
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp, dl = p2 - p1, math.radians(lon2 - lon1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * 6371000.0 * math.asin(math.sqrt(a))
 
 
 class StopTime(NamedTuple):
@@ -201,8 +213,8 @@ class Feed:
         weekday = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"][day.weekday()]
         return row[weekday] == "1"
 
-    def active_trips(self, day: dt.date) -> list[str]:
-        return [tid for tid, t in self.trips.items() if self.service_active(t["service_id"], day)]
+    def active_trips(self, day: dt.date | None) -> list[str]:
+        return list(self.trips.keys()) if day is None else [tid for tid, t in self.trips.items() if self.service_active(t["service_id"], day)]
 
     def date_range(self) -> tuple[str, str] | None:
         dates = [r["start_date"] for r in self.calendar.values()] + [r["end_date"] for r in self.calendar.values()]
@@ -275,6 +287,206 @@ class Feed:
     def find_stops(self, text: str) -> list[dict]:
         text = text.lower()
         return [s for s in self.stops.values() if text in s.get("stop_name", "").lower()]
+
+    def stop_groups(self, stop_ids, radius_m: float,
+                cell_lat: float = 0.002, cell_lon: float = 0.004) -> dict[str, str]:
+
+        coords, group_of = {}, {}
+        for sid in sorted(stop_ids):
+            s = self.stops.get(sid, {})
+            try:
+                coords[sid] = (float(s["stop_lat"]), float(s["stop_lon"]))
+            except (TypeError, ValueError, KeyError):
+                group_of[sid] = sid          # нет координат — сама по себе (находка для зад. 1)
+
+        if not coords or radius_m <= 0:
+            group_of.update({sid: sid for sid in coords})
+            return group_of
+
+        # радиус обхода в ячейках: размер ячейки в метрах может быть меньше порога
+        lat0 = sum(la for la, _ in coords.values()) / len(coords)
+        r_lat = max(1, math.ceil(radius_m / (cell_lat * 111_320)))
+        r_lon = max(1, math.ceil(radius_m / (cell_lon * 111_320 * math.cos(math.radians(lat0)))))
+
+        clusters: list[list[str]] = []       # состав групп
+        by_cell = defaultdict(list)          # ячейка -> группы, чья первая остановка в ней
+        for sid in sorted(coords):
+            cx = math.floor(coords[sid][0] / cell_lat)
+            cy = math.floor(coords[sid][1] / cell_lon)
+            candidates = sorted({ci
+                                 for dlat in range(-r_lat, r_lat + 1)
+                                 for dlon in range(-r_lon, r_lon + 1)
+                                 for ci in by_cell.get((cx + dlat, cy + dlon), ())})
+            chosen = next((ci for ci in candidates
+                           if all(haversine_m(*coords[sid], *coords[m]) <= radius_m
+                                  for m in clusters[ci])), None)
+            if chosen is None:
+                chosen = len(clusters)
+                clusters.append([])
+                by_cell[(cx, cy)].append(chosen)
+            clusters[chosen].append(sid)
+            group_of[sid] = clusters[chosen][0]   # представитель — первая остановка группы
+        return group_of
+
+    def build_stops_graph(self, day: dt.date | None = None,
+                          target_districts=TARGET_DISTRICTS,
+                          merge_radius_m: float | None = None,
+                          cell_lat: float = 0.002, cell_lon: float = 0.004) -> nx.DiGraph:
+
+        valid_stops = {sid for sid, s in self.stops.items()
+                       if s.get("district") in target_districts}
+        if not valid_stops:
+            raise ValueError(
+                f"Нет остановок в районах {target_districts}; районы в фиде: "
+                f"{sorted({s.get('district') for s in self.stops.values()})}")
+
+        # 1. Правило объединения остановок
+        if merge_radius_m and merge_radius_m > 0:
+            node_of = self.stop_groups(valid_stops, merge_radius_m, cell_lat, cell_lon)
+        else:
+            node_of = {sid: sid for sid in valid_stops}
+
+        members = defaultdict(list)
+        for sid in sorted(valid_stops):
+            members[node_of[sid]].append(sid)
+
+        # 2. Вершины (детерминированный порядок)
+        G = nx.DiGraph()
+        for node, mem in sorted(members.items()):
+            pts = []
+            for s in mem:
+                try:
+                    pts.append((float(self.stops[s]["stop_lat"]), float(self.stops[s]["stop_lon"])))
+                except (TypeError, ValueError, KeyError):
+                    pass
+            districts = Counter(self.stops[s].get("district", "") for s in mem)
+            attrs = dict(
+                name=self.stops[mem[0]].get("stop_name", ""),
+                district=max(districts.items(), key=lambda kv: (kv[1], kv[0]))[0],
+                n_stops=len(mem),
+                stop_ids=";".join(mem),      # строка, а не список — переживёт GraphML
+            )
+            if pts:
+                attrs["lat"] = sum(p[0] for p in pts) / len(pts)   # центроид группы
+                attrs["lon"] = sum(p[1] for p in pts) / len(pts)
+            G.add_node(node, **attrs)
+
+        # 3. Рёбра: соседние остановки рейса, обе — в своих районах
+        edge_times, dropped = defaultdict(list), Counter()
+        for trip_id in self.active_trips(day):
+            rows = self.stop_times.get(trip_id, [])
+            for a, b in zip(rows, rows[1:]):
+                if a.stop_id not in valid_stops or b.stop_id not in valid_stops:
+                    continue
+                u, v = node_of[a.stop_id], node_of[b.stop_id]
+                if u == v:
+                    dropped["inside_group"] += 1   # перегон внутри группы — не ребро
+                    continue
+                t_dep = a.dep if a.dep is not None else a.arr
+                t_arr = b.arr if b.arr is not None else b.dep
+                if t_dep is None or t_arr is None:
+                    dropped["no_time"] += 1
+                    continue
+                travel_time = t_arr - t_dep
+                if travel_time < 0:
+                    dropped["negative_time"] += 1 
+                    continue
+                if travel_time == 0:
+                    dropped["zero_time"] += 1
+                edge_times[(u, v)].append(travel_time)
+
+        for (u, v), times in sorted(edge_times.items()):
+            G.add_edge(u, v,
+                       weight=min(times),           # чтобы shortest_path по умолчанию шёл по времени
+                       weight_min=min(times),
+                       weight_avg=sum(times) / len(times),
+                       trips_count=len(times))      # ВНИМАНИЕ: число шаблонов рейсов, не отправлений
+
+        # 4. Статистика в атрибутах графа (скаляры — сериализуются в GraphML)
+        G.graph["day"] = day.isoformat() if day else "all"
+        G.graph["merge_radius_m"] = float(merge_radius_m or 0)
+        G.graph["stops_total"] = len(valid_stops)
+        G.graph["groups_total"] = len(members)
+        G.graph["merged_groups"] = sum(1 for m in members.values() if len(m) > 1)
+        G.graph["max_group_size"] = max((len(m) for m in members.values()), default=0)
+        for k, v in sorted(dropped.items()):
+            G.graph[f"dropped_{k}"] = v
+        return G
+
+    def collect_directions(self, day: dt.date | None, target_districts = TARGET_DISTRICTS) -> dict:
+        """(route_id, direction_id) -> множество stop_id по всей трассе направления."""
+        our_stops = {sid for sid, s in self.stops.items()
+                    if s.get("district") in target_districts}
+        dir_stops = defaultdict(set)
+        for tid in self.active_trips(day):
+            t = self.trips[tid]
+            key = (t["route_id"], t.get("direction_id") or "")
+            dir_stops[key].update(r.stop_id for r in self.stop_times.get(tid, []))
+        return {k: s for k, s in dir_stops.items() if s & our_stops}
+
+    def build_routes_graph(self, walk_limit_m = 200, cell_lat = 0.002, cell_lon = 0.004, 
+        day: dt.date | None = None, target_districts = TARGET_DISTRICTS) -> nx.Graph:
+        # индекс: остановка -> какие направления её используют
+
+        dir_stops = self.collect_directions(day, target_districts)
+        stop_dirs = defaultdict(list)
+        for key, stops in dir_stops.items():
+            for sid in stops:
+                stop_dirs[sid].append(key)
+
+        G = nx.Graph()
+        for (route_id, direction), stops in dir_stops.items():
+            G.add_node(node_id((route_id, direction)),
+                    label=f"{self.route_name(route_id)}·{direction or '?'}",
+                    route_id=route_id, direction=direction or "",
+                    n_stops=len(stops))
+
+        edges = {}
+        def touch(a, b, sid, walk):
+            if a == b:
+                return
+            u, v = sorted((node_id(a), node_id(b)))
+            e = edges.setdefault((u, v), {"points": 0, "min_walk": None, "example": sid})
+            e["points"] += 1
+            e["min_walk"] = walk if e["min_walk"] is None else min(e["min_walk"], walk)
+            if walk == 0:
+                e["example"] = sid   # общая остановка — лучший пример пересадки
+
+        # 1) пересадки на одной и той же остановке
+        for sid, dirs in stop_dirs.items():
+            for i in range(len(dirs)):
+                for j in range(i + 1, len(dirs)):
+                    touch(dirs[i], dirs[j], sid, 0.0)
+
+        # 2) пешеходные пересадки: сетка ячеек, чтобы не сравнивать все пары остановок
+        coords = {sid: (float(self.stops[sid]["stop_lat"]), float(self.stops[sid]["stop_lon"]))
+                for sid in stop_dirs}
+        grid = defaultdict(list)
+        for sid, (lat, lon) in coords.items():
+            grid[(math.floor(lat / cell_lat), math.floor(lon / cell_lon))].append(sid)
+        lat0 = sum(float(s["stop_lat"]) for s in self.stops.values()) / len(self.stops)
+        m_per_deg_lat = 111_320
+        m_per_deg_lon = 111_320 * math.cos(math.radians(lat0))
+        rx = max(1, math.ceil(walk_limit_m / (cell_lat * m_per_deg_lat)))
+        ry = max(1, math.ceil(walk_limit_m / (cell_lon * m_per_deg_lon)))
+
+        for (cx, cy), own in grid.items():
+            near = [s for dx in range(-rx, rx + 1) for dy in range(-ry, ry + 1)
+                    for s in grid.get((cx + dx, cy + dy), ())]
+            for s1 in own:
+                for s2 in near:
+                    if s1 >= s2:
+                        continue
+                    dist = haversine_m(*coords[s1], *coords[s2])
+                    if dist <= walk_limit_m:
+                        for a in stop_dirs[s1]:
+                            for b in stop_dirs[s2]:
+                                touch(a, b, s1, dist)
+
+        for (u, v), e in edges.items():
+            G.add_edge(u, v, transfer_points=e["points"],
+                    min_walk_m=round(e["min_walk"], 1), example_stop=e["example"])
+        return G
 
 
 def gaps(times: list[int | float]) -> list[float]:
