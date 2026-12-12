@@ -294,10 +294,10 @@ class Feed:
         coords, group_of = {}, {}
         for sid in sorted(stop_ids):
             s = self.stops.get(sid, {})
-            try:
-                coords[sid] = (float(s["stop_lat"]), float(s["stop_lon"]))
-            except (TypeError, ValueError, KeyError):
-                group_of[sid] = sid          # нет координат — сама по себе (находка для зад. 1)
+            lat = s.get("stop_lat")
+            lon = s.get("stop_lon")
+            if lat is not None and lon is not None and -90 <= lat <= 90 and -180 <= lon <= 180: coords[sid] = (lat, lon)
+            else: group_of[sid] = sid
 
         if not coords or radius_m <= 0:
             group_of.update({sid: sid for sid in coords})
@@ -436,7 +436,7 @@ class Feed:
 
         G = nx.Graph()
         for (route_id, direction), stops in dir_stops.items():
-            G.add_node(node_id((route_id, direction)),
+            G.add_node(repr((route_id, direction)),
                     label=f"{self.route_name(route_id)}·{direction or '?'}",
                     route_id=route_id, direction=direction or "",
                     n_stops=len(stops))
@@ -445,7 +445,7 @@ class Feed:
         def touch(a, b, sid, walk):
             if a == b:
                 return
-            u, v = sorted((node_id(a), node_id(b)))
+            u, v = sorted((repr(a), repr(b)))
             e = edges.setdefault((u, v), {"points": 0, "min_walk": None, "example": sid})
             e["points"] += 1
             e["min_walk"] = walk if e["min_walk"] is None else min(e["min_walk"], walk)
@@ -460,11 +460,12 @@ class Feed:
 
         # 2) пешеходные пересадки: сетка ячеек, чтобы не сравнивать все пары остановок
         coords = {sid: (float(self.stops[sid]["stop_lat"]), float(self.stops[sid]["stop_lon"]))
-                for sid in stop_dirs}
+                for sid in stop_dirs 
+                if sid in self.stops and "stop_lat" in self.stops[sid] and "stop_lon" in self.stops[sid]}
         grid = defaultdict(list)
         for sid, (lat, lon) in coords.items():
             grid[(math.floor(lat / cell_lat), math.floor(lon / cell_lon))].append(sid)
-        lat0 = sum(float(s["stop_lat"]) for s in self.stops.values()) / len(self.stops)
+        lat0 = sum(lat for lat, _ in coords.values()) / len(coords) if coords else 0.0
         m_per_deg_lat = 111_320
         m_per_deg_lon = 111_320 * math.cos(math.radians(lat0))
         rx = max(1, math.ceil(walk_limit_m / (cell_lat * m_per_deg_lat)))
