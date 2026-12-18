@@ -58,8 +58,10 @@ def main():
         color="seagreen",
     )
 
+    limit_min = int(rows[0]["reachability_limit_s"]) / 60
+
     axes[1].set_title(
-        "Топологическая достижимость за 30 минут"
+        f"Топологическая достижимость за {limit_min:g} мин"
     )
 
     axes[1].set_ylabel("Доля остановок, %")
