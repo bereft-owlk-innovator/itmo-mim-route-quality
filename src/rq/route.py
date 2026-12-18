@@ -1,9 +1,23 @@
 from collections import defaultdict
 from dataclasses import dataclass
+import datetime as dt
 
 
 @dataclass(frozen=True)
 class RouteMetrics:
+    departures: int
+    max_gap_s: int
+    truncated_wait_s: float
+
+
+@dataclass(frozen=True)
+class RouteWindowRow:
+    date: dt.date
+    day_type: str
+    route_id: str
+    direction_id: str
+    stop_id: str
+    window: str
     departures: int
     max_gap_s: int
     truncated_wait_s: float
@@ -74,3 +88,26 @@ def direction_series(feed, days, windows, route_ids, anchors=None):
         )
 
     return {key: times[key] for key in anchor.values()}
+
+
+def route_window_rows(feed, days, windows, route_ids):
+    """Показатели N, G и W на одной остановке для каждого направления маршрута."""
+    series = direction_series(feed, days, windows, set(route_ids))
+    rows = []
+    for key in sorted(series):
+        route_id, direction_id, stop_id = key
+        for day_type, day in days.items():
+            for window, (start, end) in windows.items():
+                metrics = route_metrics(series[key].get(day_type, ()), start, end)
+                rows.append(RouteWindowRow(
+                    date=day,
+                    day_type=day_type,
+                    route_id=route_id,
+                    direction_id=direction_id,
+                    stop_id=stop_id,
+                    window=window,
+                    departures=metrics.departures,
+                    max_gap_s=metrics.max_gap_s,
+                    truncated_wait_s=metrics.truncated_wait_s,
+                ))
+    return rows
