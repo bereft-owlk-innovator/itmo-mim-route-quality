@@ -494,3 +494,22 @@ def gaps(times: list[int | float]) -> list[float]:
     """Разности между соседними моментами времени (секунды)."""
     times = sorted(times)
     return [b - a for a, b in zip(times, times[1:])]
+
+
+def is_monotone(rows: list[StopTime]) -> bool:
+    previous_seq, previous_time = -1, 0
+
+    for row in rows:
+        if row.seq <= previous_seq:
+            return False
+
+        previous_seq = row.seq
+
+        for time in (row.arr, row.dep):
+            if time is not None:
+                if time < previous_time:
+                    return False
+
+                previous_time = time
+
+    return True

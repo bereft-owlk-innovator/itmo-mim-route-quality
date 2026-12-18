@@ -7,7 +7,7 @@ from typing import Iterable
 
 import networkx as nx
 
-from rq.gtfs_tools import Feed
+from rq.gtfs_tools import Feed, is_monotone
 
 
 def expected_wait_seconds(
@@ -74,6 +74,9 @@ def departures_to(
     for trip_id in feed.active_trips(day):
         rows = feed.stop_times.get(trip_id, [])
 
+        if not is_monotone(rows):
+            continue
+
         target_found = False
 
         for row in reversed(rows):
@@ -97,7 +100,10 @@ def departures_to(
                 )
 
                 if departure is not None:
-                    departures.append(departure)
+                    departures.extend(
+                        departure + shift
+                        for shift in feed.trip_shifts(trip_id)
+                    )
 
     return sorted(departures)
 
@@ -117,6 +123,9 @@ def build_stop_graph(
 
     for trip_id in feed.active_trips(day):
         rows = feed.stop_times.get(trip_id, [])
+
+        if not is_monotone(rows):
+            continue
 
         graph.add_nodes_from(
             row.stop_id for row in rows

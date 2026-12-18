@@ -143,6 +143,7 @@ def make_feed():
         stops={s: {} for s in "ABC"},
         stop_times=rows,
         active_trips=lambda day: list(rows),
+        trip_shifts=lambda trip_id: [0],
         stop_restrictions=lambda: (
             frozenset({("T5", 1)}),
             frozenset(),
@@ -173,3 +174,15 @@ def test_build_stop_graph():
     assert graph["A"]["B"]["weight"] == 600
     assert graph["B"]["C"]["weight"] == 400
     assert graph["C"]["B"]["weight"] == 600
+
+
+def test_shifted_departures():
+    feed = make_feed()
+
+    feed.trip_shifts = lambda trip_id: (
+        [60, 660] if trip_id == "T2" else [0]
+    )
+
+    assert departures_to(
+        feed, "B", "C", DAY
+    ) == [900, 1060, 1660]
