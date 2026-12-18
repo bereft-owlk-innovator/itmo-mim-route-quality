@@ -1,6 +1,7 @@
 """Генераторы малых GTFS-фидов для проверки расчётов."""
 from __future__ import annotations
 
+import datetime as dt
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 
@@ -67,6 +68,7 @@ def _make_feed(
     *,
     transfers: Iterable[Sequence] = (),
     policy: Policy = DEFAULT_POLICY,
+    service_dates: Iterable[str | dt.date] = ("20261208", "20261212"),
 ) -> Feed:
     path = Path(path)
     path.mkdir(parents=True, exist_ok=True)
@@ -82,13 +84,17 @@ def _make_feed(
     write_csv(path / "routes.txt", ("route_id", "route_short_name"), routes)
     write_csv(
         path / "trips.txt",
-        ("trip_id", "route_id", "service_id"),
-        ((trip_id, route_id, "DAY") for trip_id, route_id, _ in rides),
+        ("trip_id", "route_id", "service_id", "direction_id"),
+        ((trip_id, route_id, "DAY", "0") for trip_id, route_id, _ in rides),
+    )
+    dates = tuple(
+        value.strftime("%Y%m%d") if isinstance(value, dt.date) else str(value)
+        for value in service_dates
     )
     write_csv(
         path / "calendar_dates.txt",
         ("service_id", "date", "exception_type"),
-        (("DAY", "20261208", "1"),),
+        (("DAY", date, "1") for date in dates),
     )
     write_csv(
         path / "stop_times.txt",
@@ -100,48 +106,76 @@ def _make_feed(
         ),
     )
     transfer_rows = tuple(transfers)
+    transfer_path = path / "transfers.txt"
     if transfer_rows:
         write_csv(
-            path / "transfers.txt",
+            transfer_path,
             ("from_stop_id", "to_stop_id", "transfer_type", "min_transfer_time", "from_route_id", "to_route_id", "from_trip_id", "to_trip_id"),
             transfer_rows,
         )
+    elif transfer_path.exists():
+        transfer_path.unlink()
     return Feed(path, expand_frequencies=policy.frequencies == "expand_frequencies")
 
 
-def make_regular_feed(path: str | Path, *, policy: Policy = DEFAULT_POLICY) -> Feed:
+def make_regular_feed(
+    path: str | Path,
+    *,
+    policy: Policy = DEFAULT_POLICY,
+    service_dates: Iterable[str | dt.date] = ("20261208", "20261212"),
+) -> Feed:
     rides = tuple(
         (f"R1_{index}", "R1", (("O", depart), ("D", depart + 20 * 60)))
         for index, depart in enumerate(regular_schedule())
     )
-    return _make_feed(path, rides, policy=policy)
+    return _make_feed(path, rides, policy=policy, service_dates=service_dates)
 
 
-def make_paired_feed(path: str | Path, *, policy: Policy = DEFAULT_POLICY) -> Feed:
+def make_paired_feed(
+    path: str | Path,
+    *,
+    policy: Policy = DEFAULT_POLICY,
+    service_dates: Iterable[str | dt.date] = ("20261208", "20261212"),
+) -> Feed:
     rides = tuple(
         (f"R1_{index}", "R1", (("O", depart), ("D", depart + 20 * 60)))
         for index, depart in enumerate(paired_schedule())
     )
-    return _make_feed(path, rides, policy=policy)
+    return _make_feed(path, rides, policy=policy, service_dates=service_dates)
 
 
-def make_gap_feed(path: str | Path, *, policy: Policy = DEFAULT_POLICY) -> Feed:
+def make_gap_feed(
+    path: str | Path,
+    *,
+    policy: Policy = DEFAULT_POLICY,
+    service_dates: Iterable[str | dt.date] = ("20261208", "20261212"),
+) -> Feed:
     rides = tuple(
         (f"R1_{index}", "R1", (("O", depart), ("D", depart + 20 * 60)))
         for index, depart in enumerate(gap_schedule())
     )
-    return _make_feed(path, rides, policy=policy)
+    return _make_feed(path, rides, policy=policy, service_dates=service_dates)
 
 
-def make_train_feed(path: str | Path, *, policy: Policy = DEFAULT_POLICY) -> Feed:
+def make_train_feed(
+    path: str | Path,
+    *,
+    policy: Policy = DEFAULT_POLICY,
+    service_dates: Iterable[str | dt.date] = ("20261208", "20261212"),
+) -> Feed:
     rides = tuple(
         (f"R1_{index}", "R1", (("O", depart), ("D", depart + 20 * 60)))
         for index, depart in enumerate(train_schedule())
     )
-    return _make_feed(path, rides, policy=policy)
+    return _make_feed(path, rides, policy=policy, service_dates=service_dates)
 
 
-def make_aligned_transfer_feed(path: str | Path, *, policy: Policy = DEFAULT_POLICY) -> Feed:
+def make_aligned_transfer_feed(
+    path: str | Path,
+    *,
+    policy: Policy = DEFAULT_POLICY,
+    service_dates: Iterable[str | dt.date] = ("20261208", "20261212"),
+) -> Feed:
     arrival, departure = aligned_transfer_schedule()
     rides = (
         ("A", "RA", (("O", 8 * 3600), ("X", arrival))),
@@ -152,10 +186,16 @@ def make_aligned_transfer_feed(path: str | Path, *, policy: Policy = DEFAULT_POL
         rides,
         transfers=(("X", "X", "2", "120", "RA", "RB", "A", "B"),),
         policy=policy,
+        service_dates=service_dates,
     )
 
 
-def make_misaligned_transfer_feed(path: str | Path, *, policy: Policy = DEFAULT_POLICY) -> Feed:
+def make_misaligned_transfer_feed(
+    path: str | Path,
+    *,
+    policy: Policy = DEFAULT_POLICY,
+    service_dates: Iterable[str | dt.date] = ("20261208", "20261212"),
+) -> Feed:
     arrival, departure = misaligned_transfer_schedule()
     rides = (
         ("A", "RA", (("O", 8 * 3600), ("X", arrival))),
@@ -166,6 +206,7 @@ def make_misaligned_transfer_feed(path: str | Path, *, policy: Policy = DEFAULT_
         rides,
         transfers=(("X", "X", "2", "420", "RA", "RB", "A", "B"),),
         policy=policy,
+        service_dates=service_dates,
     )
 
 
@@ -174,6 +215,7 @@ def make_synthetic_feed(
     scenario: str,
     *,
     policy: Policy = DEFAULT_POLICY,
+    service_dates: Iterable[str | dt.date] = ("20261208", "20261212"),
 ) -> Feed:
     builders = {
         "regular": make_regular_feed,
@@ -185,7 +227,7 @@ def make_synthetic_feed(
     }
     if scenario not in builders:
         raise ValueError(f"Неизвестный синтетический сценарий: {scenario!r}")
-    return builders[scenario](path, policy=policy)
+    return builders[scenario](path, policy=policy, service_dates=service_dates)
 
 
 # Русские и короткие имена сохраняют удобство для скрытых проверок и скриптов.
