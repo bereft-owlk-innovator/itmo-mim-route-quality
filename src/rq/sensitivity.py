@@ -25,19 +25,18 @@ class SensitivityRow:
     destination: str
     destination_name: str
     slack_s: int
-    direct_median_s: int | None
-    transfer_median_s: int | None
+    direct_median_s: int | float | None
+    transfer_median_s: int | float | None
     direct_available: int
     transfer_available: int
     best_variant: str
     change_from_previous: str
 
 
-def _median_duration(journey: list[Journey]) -> int | None:
+def _median_duration(journey: list[Journey]) -> int | float | None:
     if not journey:
         return None
-    value = median(item.duration_s for item in journey)
-    return int(value)
+    return median(item.duration_s for item in journey)
 
 
 def sensitivity_rows(
