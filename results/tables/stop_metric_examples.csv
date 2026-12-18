@@ -1,0 +1,6 @@
+case,departures_s,start_s,end_s,expected_s,actual_s
+regular,0;600;1200,0,1200,300,300.0
+bunched,0;60;1200,0,1200,543,543.0
+coincident,0;600;600;1200,0,1200,300,300.0
+empty,,0,1200,,
+single,1200,0,1200,600,600.0
