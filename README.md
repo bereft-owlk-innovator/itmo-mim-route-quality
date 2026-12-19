@@ -59,3 +59,19 @@ uv sync && uv run pytest
 ```bash
 uv run python scripts/table_journey_synthetic.py
 ```
+
+### Пять пар остановок и дневные профили
+
+После очистки фида выполните из корня проекта по порядку
+
+```bash
+uv run python scripts/table_journey_graph.py
+uv run python scripts/table_journey_profiles.py
+uv run python scripts/table_journey_comparison.py
+uv run python scripts/figure_journey_parnas_grazhdanskiy.py
+uv run python scripts/figure_journey_kolpino_rybatskoe.py
+```
+
+Пары, даты, окна и параметры пересадки заданы в [конфигурации](config/objects.yaml)
+в полях `days` и `journeys`. [Разделы 7.3 и 7.4](report/sections/07_task5.md)
+содержат обоснование выбора пар, таблицу и графики времени в пути.
