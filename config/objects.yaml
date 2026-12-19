@@ -4,3 +4,34 @@
 days:
   weekday: "2026-12-08"   # вторник
   weekend: "2026-12-12"   # суббота
+# Маршруты для сравнения политик и показателей (route_id из routes.txt) и окна [start, end).
+# Выбор — допущение отчёта: четыре маршрута с интервальным описанием (frequencies.txt)
+# и маршрут 166 без него как контроль.
+routes:
+  - "1732"   # автобус 394
+  - "1128"   # трамвай 100
+  - "1062"   # троллейбус 1
+  - "1063"   # троллейбус 6
+  - "1810"   # автобус 166, без frequencies.txt
+windows:
+  morning_peak: ["07:00:00", "10:00:00"]
+  midday: ["11:00:00", "15:00:00"]
+
+# Пары для чувствительности T23: остановка отправления и остановка назначения.
+# Идентификатор pair_id не влияет на расчёт и нужен для читаемых строк отчёта.
+journey_pairs:
+  - pair_id: "394_cross"
+    origin: "22855"
+    destination: "31376"
+  - pair_id: "100_cross"
+    origin: "16284"
+    destination: "16710"
+  - pair_id: "trolleybus1_sensitivity"
+    origin: "40142"
+    destination: "15495"
+  - pair_id: "trolleybus6"
+    origin: "16959"
+    destination: "15572"
+  - pair_id: "166_control"
+    origin: "22813"
+    destination: "4562"
