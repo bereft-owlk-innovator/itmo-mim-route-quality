@@ -41,6 +41,18 @@ uv sync && uv run pytest
 Структура репозитория, сигнатуры и правила оформления результатов — в
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
+### Выравнивание интервалов без добавления рейсов
+
+После очистки фида запустите из корня проекта
+
+```bash
+uv run python scripts/table_headway.py
+```
+
+[Таблица](results/tables/headway.csv) сравнивает исходное расписание, сдвиг
+одного отправления и полное выравнивание на остановках из раздела 5.
+Примеры и ограничения приведены в [разделе 9.4](report/sections/09_4_headway.md).
+
 ### Движок поездок с пересадкой
 
 `journey(feed, origin, dest, t_depart, slack_s, day=day)` принимает `stop_id`
