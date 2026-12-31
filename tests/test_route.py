@@ -4,7 +4,7 @@ from datetime import date
 import pytest
 
 from rq.gtfs_tools import StopTime, parse_time
-from rq.route import direction_series, route_metrics
+from rq.route import direction_series, route_metrics, route_window_rows
 
 
 class FakeFeed:
@@ -188,3 +188,28 @@ def test_direction_series_aggregates_per_day():
     series = result[("R1", "0", "S1")]
     assert series["weekday"] == [parse_time("08:00:00")]
     assert series["weekend"] == []
+
+
+def test_route_window_rows_cover_days_windows_and_metrics(tmp_path):
+    trips = {"t1": {"route_id": "R1", "direction_id": "0"}}
+    stop_times = {
+        "t1": [
+            StopTime("S1", 1, parse_time("07:00:00"), parse_time("07:00:00")),
+            StopTime("S2", 2, parse_time("08:00:00"), parse_time("08:00:00")),
+        ]
+    }
+    stops = {"S1": {}, "S2": {}}
+    weekday = date(2026, 12, 8)
+    weekend = date(2026, 12, 12)
+    feed = FakeFeed(trips, stop_times, stops, {weekday: ["t1"], weekend: ["t1"]})
+    rows = route_window_rows(
+        feed,
+        {"weekday": weekday, "weekend": weekend},
+        {"morning": (7 * 3600, 9 * 3600), "midday": (11 * 3600, 15 * 3600)},
+        {"R1"},
+    )
+
+    assert len(rows) == 4
+    assert {row.day_type for row in rows} == {"weekday", "weekend"}
+    assert {row.window for row in rows} == {"morning", "midday"}
+    assert all(row.departures == (1 if row.window == "morning" else 0) for row in rows)
