@@ -78,7 +78,7 @@ uv run python scripts/t3_routes.py
 в таблице с нулём отправлений.
 
 Отдельная команда `uv run python scripts/t3_routes.py --comparison` воспроизводит
-[таблицу](results/tables/route_metrics.csv) и [график](results/figures/route_metrics.png)
+[таблицу](results/tables/route_metrics.csv) и [график](results/figures/data_metrics.png)
 для исходного списка `routes`. Эту выборку используют разделы 3, 8 и 9.4.
 
 ## Разработка

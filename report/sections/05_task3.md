@@ -72,5 +72,5 @@ $W = \sum_i g_i^2 / (2L)$. Поэтому длинные промежутки с
 
 Для [сравнения политик](03_task1.md) и [выравнивания интервалов](09_4_headway.md)
 сохранена отдельная [выборка](../../results/tables/route_metrics.csv) из списка
-`routes` (№ 394, 100, 1, 6 и 166). Её [график](../../results/figures/route_metrics.png)
+`routes` (№ 394, 100, 1, 6 и 166). Её [график](../../results/figures/data_metrics.png)
 относится только к этой выборке.
