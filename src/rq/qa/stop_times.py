@@ -1,198 +1,131 @@
-from collections import Counter, defaultdict
-from itertools import groupby
-from operator import itemgetter
+"""Проверки исходного stop_times.txt без разворачивания frequencies.txt."""
+from __future__ import annotations
 
-from rq.qa.problems import Problem
+from collections import defaultdict
+from dataclasses import dataclass, field
 
+from rq.gtfs_tools import Feed, StopTime
+from rq.qa.problems import Problem, sample_trips
 
-CHECKS = {
-    "duplicate_rows": (
-        "Дубли строк по trip_id, stop_sequence, stop_id, arrival и departure",
-        "Повтор записи при выгрузке",
-        "Не считать второе такое же событие в T3; исходник не менять",
-    ),
-    "equal_departures": (
-        "Одинаковые отправления разных рейсов в одной области сравнения",
-        "Дубль рейса или действительно одновременные отправления",
-        "Удалять только доказанные полные дубли по действующему правилу очистки",
-    ),
-    "near_departures": (
-        "Отправления разных рейсов с разницей 1–60 секунд в одной области сравнения",
-        "Рейсы идут парами или у одного рейса есть почти точная копия",
-        "Не объединять автоматически",
-    ),
-    "sequence_gap": (
-        "Строка с первым вхождением очередного stop_sequence после скачка более чем на 1",
-        "Разреженная нумерация или пропуск записи",
-        "Оставить: GTFS допускает непоследовательные номера",
-    ),
-    "sequence_repeat": (
-        "Все строки с повтором ключа (trip_id, stop_sequence)",
-        "Дубль либо неоднозначность порядка остановок",
-        "Не перенумеровывать без сверки с первоисточником",
-    ),
-    "time_decreases": (
-        "Отправление раньше прибытия или время раньше предыдущего известного времени",
-        "Сбой выгрузки или записи перехода через полночь",
-        "Не прибавлять 24 часа автоматически; разбирать затронутые рейсы",
-    ),
-    "arrival_missing": (
-        "Пустое arrival_time", "Неполное расписание, в том числе на промежуточных остановках",
-        "Не подставлять вымышленные прибытия",
-    ),
-    "departure_missing": (
-        "Пустое departure_time", "Неполное расписание, в том числе на промежуточных остановках",
-        "Не брать строку как отправление в T3, даже если есть прибытие",
-    ),
-}
+NEAR_SECONDS = 60
 
 
-def _near(blocks, mark):
-    # Два прохода: для каждого события ищем отличающийся trip_id
-    # на строго меньшем или строго большем времени.
-    # Достаточно знать два последних различных trip_id.
-    for ordered in (blocks, reversed(blocks)):
-        latest = {}
-        for time, trip_ids in ordered:
-            for tid in trip_ids:
-                other_time = next(
-                    (t for other, t in reversed(latest.items()) if other != tid), None
-                )
-                if other_time is not None and abs(time - other_time) <= 60:
-                    mark(tid)
-            for tid in trip_ids:
-                latest.pop(tid, None)
-                latest[tid] = time
-                if len(latest) > 2:
-                    del latest[next(iter(latest))]
+@dataclass
+class _Hits:
+    records: int = 0
+    trip_ids: set[str] = field(default_factory=set)
+    pair: tuple[str, ...] = ()
+
+    def add(self, trip_id: str) -> None:
+        self.records += 1
+        self.trip_ids.add(trip_id)
 
 
-def check_stop_times(feed, *, examples=None):
-    """Возвращает list[Problem]; examples заполняется максимум двумя trip_id на проверку."""
-    counts = Counter()
-    affected = defaultdict(set)
+def _check_rows(trip_id: str, rows: list[StopTime], hits: dict[str, _Hits]) -> None:
+    """Feed выдаёт строки по числовому stop_sequence, включая повторяющиеся номера."""
+    previous_time = None
+    for i, row in enumerate(rows):
+        if i and row.seq - rows[i - 1].seq > 1:
+            hits["sequence_gap"].add(trip_id)
+        if (
+            (i > 0 and row.seq == rows[i - 1].seq)
+            or (i + 1 < len(rows) and row.seq == rows[i + 1].seq)
+        ):
+            hits["sequence_duplicate"].add(trip_id)
 
-    def mark(code, tid, count=1):
-        counts[code] += count
-        affected[code].add(tid)
+        if row.arr is None:
+            hits["arrival_missing"].add(trip_id)
+        if row.dep is None:
+            hits["departure_missing"].add(trip_id)
 
-    by_route = defaultdict(list)
-    stop_times = feed.stop_times
-    for tid, rows in stop_times.items():
-        trip = feed.trips.get(tid)
-        if trip is not None:
-            by_route[trip["route_id"]].append(tid)
+        # Идём по известным событиям «прибытие, отправление, прибытие, …».
+        # Два уменьшения времени в одной строке дают одну затронутую запись.
+        backwards = False
+        for time in (row.arr, row.dep):
+            if time is not None:
+                if previous_time is not None and time < previous_time:
+                    backwards = True
+                previous_time = time
+        if backwards:
+            hits["non_monotone"].add(trip_id)
 
-        for _, count in Counter(rows).items():
-            if count > 1:
-                mark("duplicate_rows", tid, count)
 
-        previous_seq = previous_time = None
-        for seq, block in groupby(rows, key=lambda r: r.seq):
-            seq_rows = list(block)
-            if previous_seq is not None and seq > previous_seq + 1:
-                mark("sequence_gap", tid)
-            previous_seq = seq
-            repeated = len(seq_rows) > 1
-            if repeated:
-                mark("sequence_repeat", tid, len(seq_rows))
-                previous_time = None  # не предполагаем порядок внутри одинакового seq
-
-            for row in seq_rows:
-                arr, dep = row.arr, row.dep
-                if arr is None:
-                    mark("arrival_missing", tid)
-                if dep is None:
-                    mark("departure_missing", tid)
-                times = [t for t in (arr, dep) if t is not None]
-                within_row = arr is not None and dep is not None and dep < arr
-                between_rows = (
-                    not repeated and previous_time is not None
-                    and any(t < previous_time for t in times)
-                )
-                if within_row or between_rows:
-                    mark("time_decreases", tid)
-                if not repeated and times:
-                    previous_time = times[-1]  # пустые строки не обрывают сравнение
-
-    # Индекс отправлений держим в памяти по одному маршруту.
-    for tids in by_route.values():
-        groups = defaultdict(list)
-        for tid in tids:
-            trip = feed.trips[tid]
-            direction = trip.get("direction_id", "")
-            if direction not in ("0", "1"):
+def _check_departures(events: list[tuple[int, str]], exact: _Hits, near: _Hits) -> None:
+    """Сравниваем разные рейсы на одной остановке. Считаем строки, а не пары."""
+    events.sort()
+    exact_rows, near_rows = set(), set()
+    for i, (time, trip_id) in enumerate(events):
+        for j in range(i + 1, len(events)):
+            other_time, other_id = events[j]
+            if other_time - time > NEAR_SECONDS:
+                break
+            if trip_id == other_id:
                 continue
-            for row in stop_times[tid][:-1]:  # конечная не считается отправлением
+            if time == other_time:
+                found, indices = exact, exact_rows
+            else:
+                found, indices = near, near_rows
+            indices.update((i, j))
+            if not found.pair:
+                found.pair = (trip_id, other_id)
+
+    for found, indices in ((exact, exact_rows), (near, near_rows)):
+        for index in indices:
+            found.add(events[index][1])
+
+
+def check_stop_times(feed: Feed) -> list[Problem]:
+    """Проверяет все строки и сравнивает рейсы одного маршрута, направления и сервиса.
+
+    Для сравнения отправлений нужны разные trip_id, общий stop_id и явные
+    departure_time. Конечная исключена только из этой части проверки.
+    """
+    hits = defaultdict(_Hits)
+    groups = defaultdict(list)
+    for trip_id, rows in feed.stop_times.items():
+        _check_rows(trip_id, rows, hits)
+        trip = feed.trips.get(trip_id)
+        if trip and rows:
+            scope = (trip["route_id"], trip.get("direction_id") or "", trip["service_id"])
+            groups[scope].append(trip_id)
+
+    # Держим индекс отправлений только для одной группы, даже на полном фиде.
+    for scope in sorted(groups):
+        by_stop = defaultdict(list)
+        signatures = defaultdict(list)
+        for trip_id in sorted(groups[scope]):
+            rows = feed.stop_times[trip_id]
+            signature = tuple((row.stop_id, row.arr, row.dep) for row in rows)
+            signatures[signature].append(trip_id)
+            for row in rows[:-1]:
                 if row.dep is not None:
-                    groups[direction, trip["service_id"], row.stop_id].append((row.dep, tid))
+                    by_stop[row.stop_id].append((row.dep, trip_id))
 
-        for events in groups.values():
-            if len(events) < 2:
-                continue
-            blocks = []
-            for time, block in groupby(sorted(events), key=itemgetter(0)):
-                ids = [tid for _, tid in block]
-                blocks.append((time, ids))
-                if len(set(ids)) > 1:
-                    for tid in ids:
-                        mark("equal_departures", tid)
+        for ids in signatures.values():
+            if len(ids) > 1:
+                duplicates = hits["duplicate_trip"]
+                if not duplicates.pair:
+                    duplicates.pair = tuple(ids[:2])
+                for trip_id in ids:
+                    duplicates.add(trip_id)
+        for stop_id in sorted(by_stop):
+            _check_departures(by_stop[stop_id], hits["duplicate_departure"], hits["near_departure"])
 
-            # _near может обнаружить одну строку с обеих сторон. Для records
-            # считаем её один раз: в каждом направлении ведём индекс события
-            # (время, trip_id, номер вхождения), а не только trip_id.
-            near_blocks = [
-                (time, [(tid, time, index) for index, tid in enumerate(ids)])
-                for time, ids in blocks
-            ]
-            near = _near_events(near_blocks)
-            for tid, _, _ in near:
-                mark("near_departures", tid)
+    def problem(code: str, description: str, unit: str = "stop_times row") -> Problem:
+        found = hits[code]
+        # Строки без связанного рейса учитываем только в records.
+        trips = found.trip_ids & feed.trips.keys()
+        routes = {feed.trips[tid]["route_id"] for tid in trips}
+        return Problem(f"stop_times_{code}", description, unit, found.records,
+                       len(trips), len(routes), found.pair or sample_trips(trips))
 
-    result = []
-    for code, (description, _, _) in CHECKS.items():
-        ids = affected[code]
-        known = ids & feed.trips.keys()
-        routes = {feed.trips[tid]["route_id"] for tid in known}
-        problem_id = f"stop_times_{code}"
-        result.append(Problem(problem_id, description, "stop_times row",
-                              counts[code], len(known), len(routes)))
-        if examples is not None:
-            examples[problem_id] = sorted(ids)[:2]
-    return result
-
-
-def _near_events(blocks):
-    marked = set()
-    for ordered in (blocks, reversed(blocks)):
-        latest = {}
-        for time, events in ordered:
-            for event in events:
-                tid = event[0]
-                other = next(
-                    (t for key, t in reversed(latest.items()) if key != tid), None
-                )
-                if other is not None and 1 <= abs(time - other) <= 60:
-                    marked.add(event)
-            for tid, _, _ in events:
-                latest.pop(tid, None)
-                latest[tid] = time
-                if len(latest) > 2:
-                    del latest[next(iter(latest))]
-    return marked
-
-
-def stop_times_report(problems, examples):
-    lines = [
-        "| Проверка | Записей | Рейсов | Маршрутов | Примеры `trip_id` | Возможная причина | Решение |",
-        "|---|---:|---:|---:|---|---|---|",
+    return [
+        problem("duplicate_trip", "Совпадает весь ряд остановок, прибытий и отправлений разных рейсов", "trip row"),
+        problem("duplicate_departure", "Разные рейсы отправляются с одной остановки одновременно"),
+        problem("near_departure", f"Отправления разных рейсов с одной остановки с разницей 1–{NEAR_SECONDS} с"),
+        problem("sequence_gap", "Шаг stop_sequence больше единицы внутри рейса"),
+        problem("sequence_duplicate", "Повтор stop_sequence внутри рейса"),
+        problem("non_monotone", "Время прибытия или отправления меньше предыдущего известного времени"),
+        problem("arrival_missing", "Пустое arrival_time"),
+        problem("departure_missing", "Пустое departure_time"),
     ]
-    for p in problems:
-        code = p.problem_id.removeprefix("stop_times_")
-        _, hypothesis, decision = CHECKS[code]
-        ids = ", ".join(f"`{tid}`" for tid in examples[p.problem_id]) or "—"
-        lines.append(
-            f"| {p.description} | {p.records} | {p.trips} | {p.routes} | "
-            f"{ids} | {hypothesis} | {decision} |"
-        )
-    return "\n".join(lines)

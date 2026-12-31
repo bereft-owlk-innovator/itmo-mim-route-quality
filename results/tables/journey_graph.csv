@@ -1,0 +1,11 @@
+pair_id,day_type,date,origin_district,dest_district,common_directions,transfer_candidates
+akademicheskaya_finlyandskiy,weekday,2026-12-08,Калининский район,Калининский район,1,17
+kolpino_pontonnaya,weekday,2026-12-08,Колпинский район,Колпинский район,2,26
+kolpino_rybatskoe,weekday,2026-12-08,Колпинский район,Невский район,0,8
+ozerki_muzhestva,weekday,2026-12-08,Выборгский район,Калининский район,2,30
+parnas_grazhdanskiy,weekday,2026-12-08,Выборгский район,Калининский район,1,10
+akademicheskaya_finlyandskiy,weekend,2026-12-12,Калининский район,Калининский район,1,17
+kolpino_pontonnaya,weekend,2026-12-12,Колпинский район,Колпинский район,1,22
+kolpino_rybatskoe,weekend,2026-12-12,Колпинский район,Невский район,0,5
+ozerki_muzhestva,weekend,2026-12-12,Выборгский район,Калининский район,2,30
+parnas_grazhdanskiy,weekend,2026-12-12,Выборгский район,Калининский район,1,9

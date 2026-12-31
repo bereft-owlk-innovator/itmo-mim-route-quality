@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from rq.gtfs_tools import Feed
-from rq.qa.problems import Problem
+from rq.qa.problems import Problem, sample_trips
 
 
 REQUIRED_NAME_TYPES = {"", "0", "1", "2"}
@@ -46,6 +46,7 @@ def check_stops(feed: Feed) -> list[Problem]:
             records=len(missing_names),
             trips=len(affected_trips),
             routes=len(affected_routes),
+            example_trip_ids=sample_trips(affected_trips),
         )
     ]
 
@@ -114,6 +115,7 @@ def check_stop_coordinates(feed: Feed) -> list[Problem]:
                 records=len(stop_ids),
                 trips=len(trips),
                 routes=len(routes),
+                example_trip_ids=sample_trips(trips),
             )
         )
 
