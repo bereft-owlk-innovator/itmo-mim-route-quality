@@ -1,0 +1,11 @@
+pair_id,day_type,date,origin,origin_stop_ids,origin_district,destination,destination_stop_ids,destination_district,outside,min_transfers
+p1,weekday,2026-12-08,parnas,24558,Выборгский район,akademicheskaya,2057,Калининский район,0,1
+p1,weekend,2026-12-12,parnas,24558,Выборгский район,akademicheskaya,2057,Калининский район,0,1
+p2,weekday,2026-12-08,ozerki,2085,Выборгский район,grazhdanskiy,20110,Калининский район,0,1
+p2,weekend,2026-12-12,ozerki,2085,Выборгский район,grazhdanskiy,20110,Калининский район,0,1
+p3,weekday,2026-12-08,muzhestva,2091,Калининский район,finlyandskiy,21725,Калининский район,0,1
+p3,weekend,2026-12-12,muzhestva,2091,Калининский район,finlyandskiy,21725,Калининский район,0,1
+p4,weekday,2026-12-08,zavodskoy,35911,Колпинский район,pontonnaya,17660,Колпинский район,0,1
+p4,weekend,2026-12-12,zavodskoy,35911,Колпинский район,pontonnaya,17660,Колпинский район,0,1
+p5,weekday,2026-12-08,leningradskaya,24230,Колпинский район,rybatskoe,3288,Невский район,1,1
+p5,weekend,2026-12-12,leningradskaya,24230,Колпинский район,rybatskoe,3288,Невский район,1,1
