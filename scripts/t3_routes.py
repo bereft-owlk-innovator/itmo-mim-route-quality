@@ -6,9 +6,12 @@ import matplotlib
 matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt
+
 import yaml
 
 from rq import DEFAULT_POLICY, load_feed
+from rq.objects import OBJECTS_PATH
+from rq.policy_compare import load_objects as read_objects
 from rq.feed import ROOT
 from rq.gtfs_tools import parse_time
 from rq.route import route_window_rows
@@ -20,16 +23,9 @@ COLUMNS = (
 )
 
 
-def load_objects(path=ROOT / "config" / "objects.yaml"):
-    with open(path, encoding="utf-8") as f:
-        raw = yaml.safe_load(f)
-    days = {name: dt.date.fromisoformat(value) for name, value in raw["days"].items()}
-    windows = {
-        name: (parse_time(start), parse_time(end))
-        for name, (start, end) in raw["windows"].items()
-    }
-    routes = tuple(str(route) for route in raw["routes"])
-    return days, windows, routes
+def load_objects(path=OBJECTS_PATH):
+    objects = read_objects(path)
+    return objects.days, objects.windows, objects.routes
 
 
 def table_rows(feed, rows):

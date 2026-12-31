@@ -5,14 +5,10 @@ import datetime as dt
 from collections import Counter
 from dataclasses import dataclass
 
-import yaml
-
-from rq.feed import ROOT
-from rq.gtfs_tools import parse_time
+from rq.objects import OBJECTS_PATH, load_objects as read_config, route_ids, selected_days, selected_windows
 from rq.policy import FREQUENCIES_MODES
 from rq.route import direction_series, route_metrics
 
-OBJECTS_PATH = ROOT / "config" / "objects.yaml"
 BASELINE = "keep_trips"
 
 
@@ -37,13 +33,8 @@ class PolicyRow:
 
 
 def load_objects(path=OBJECTS_PATH) -> Objects:
-    with open(path, encoding="utf-8") as f:
-        raw = yaml.safe_load(f)
-    return Objects(
-        days={kind: dt.date.fromisoformat(day) for kind, day in raw["days"].items()},
-        windows={name: (parse_time(a), parse_time(b)) for name, (a, b) in raw["windows"].items()},
-        routes=tuple(str(route) for route in raw["routes"]),
-    )
+    cfg = read_config(path)
+    return Objects(days=selected_days(cfg), windows=selected_windows(cfg), routes=route_ids(cfg))
 
 
 def trips_by_direction(feed, day, route_ids):
