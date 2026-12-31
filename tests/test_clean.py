@@ -166,8 +166,16 @@ def test_load_feed_sources(src, tmp_path, monkeypatch):
     monkeypatch.setitem(feed_module.SOURCES, "raw", src)
     assert "copy" not in load_feed(DEFAULT_POLICY).trips
     assert "copy" not in load_feed(DEFAULT_POLICY, "clean").trips
+    clean = load_feed("clean")
+    assert clean.path == tmp_path / "clean"
+    assert not clean.expand_frequencies
+    assert "copy" not in clean.trips
+    with pytest.raises(TypeError, match="дважды"):
+        load_feed("clean", "raw")
     assert "copy" in load_feed(DEFAULT_POLICY, "raw").trips
 
     monkeypatch.setitem(feed_module.SOURCES, "clean", tmp_path / "missing")
     with pytest.raises(FileNotFoundError, match="t1_clean"):
         load_feed(DEFAULT_POLICY)
+    with pytest.raises(FileNotFoundError, match="t1_clean"):
+        load_feed("clean")

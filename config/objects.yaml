@@ -16,3 +16,99 @@ routes:
 windows:
   morning_peak: ["07:00:00", "10:00:00"]
   midday: ["11:00:00", "15:00:00"]
+
+# Предварительный отбор команды № 2. Список routes выше остаётся выборкой для сравнения политик. Здесь нужны маршруты в районах команды.
+districts:
+  - Выборгский район
+  - Калининский район
+  - Колпинский район
+
+district_routes:
+  - "1128"   # трамвай 100
+  - "3832"   # автобус 199
+  - "1501"   # автобус 176
+  - "1542"   # автобус 335А
+  - "1703"   # автобус 336
+
+# Одна платформа на точку. Названия районов сверяются с Feed по координатам.
+stops:
+  parnas:          {stop_ids: ["24558"], district: Выборгский район}
+  ozerki:          {stop_ids: ["2085"],  district: Выборгский район}
+  akademicheskaya: {stop_ids: ["2057"],  district: Калининский район}
+  grazhdanskiy:    {stop_ids: ["20110"], district: Калининский район}
+  muzhestva:       {stop_ids: ["2091"],  district: Калининский район}
+  finlyandskiy:    {stop_ids: ["21725"], district: Калининский район}
+  zavodskoy:       {stop_ids: ["35911"], district: Колпинский район}
+  pontonnaya:      {stop_ids: ["17660"], district: Колпинский район}
+  leningradskaya:  {stop_ids: ["24230"], district: Колпинский район}
+  rybatskoe:       {stop_ids: ["3288"],  district: Невский район}
+
+# T16. Для этих пар требуется хотя бы одна пересадка в обе даты.
+# Радиус перехода общий с разделом 7 (journeys.walk_radius_m).
+pairs:
+  - {id: p1, from: parnas,         to: akademicheskaya, outside: false}
+  - {id: p2, from: ozerki,         to: grazhdanskiy,    outside: false}
+  - {id: p3, from: muzhestva,      to: finlyandskiy,    outside: false}
+  - {id: p4, from: zavodskoy,      to: pontonnaya,      outside: false}
+  - {id: p5, from: leningradskaya, to: rybatskoe,       outside: true}
+
+# Пары для чувствительности T23: остановка отправления и остановка назначения.
+# Идентификатор pair_id не влияет на расчёт и нужен для читаемых строк отчёта.
+journey_pairs:
+  - pair_id: "394_cross"
+    origin: "22855"
+    destination: "31376"
+  - pair_id: "100_cross"
+    origin: "16284"
+    destination: "16710"
+  - pair_id: "trolleybus1_sensitivity"
+    origin: "40142"
+    destination: "15495"
+  - pair_id: "trolleybus6"
+    origin: "16959"
+    destination: "15572"
+  - pair_id: "166_control"
+    origin: "22813"
+    destination: "4562"
+
+# Пары и окна для раздела 7. Идентификаторы относятся к архиву от 07.12.2026.
+journeys:
+  slack_s: 300
+  walk_radius_m: 300
+  walk_speed_m_s: 1.25
+  step_s: 60
+  profile: {start: "06:00:00", end: "24:00:00"}
+  windows:
+    morning: {start: "07:00:00", end: "10:00:00"}
+    evening: {start: "17:00:00", end: "20:00:00"}
+  pairs:
+    - id: parnas_grazhdanskiy
+      name: Парнас → Гражданский проспект
+      origin: "24558"
+      dest: "20110"
+      origin_district: Выборгский
+      dest_district: Калининский
+    - id: ozerki_muzhestva
+      name: Озерки → Площадь Мужества
+      origin: "2085"
+      dest: "2091"
+      origin_district: Выборгский
+      dest_district: Калининский
+    - id: akademicheskaya_finlyandskiy
+      name: Академическая → Финляндский вокзал
+      origin: "2057"
+      dest: "21725"
+      origin_district: Калининский
+      dest_district: Калининский
+    - id: kolpino_pontonnaya
+      name: Колпино, Ленинградская ул. → платформа Понтонная
+      origin: "24230"
+      dest: "17660"
+      origin_district: Колпинский
+      dest_district: Колпинский
+    - id: kolpino_rybatskoe
+      name: Колпино, Ленинградская ул. → Рыбацкое
+      origin: "24230"
+      dest: "3288"
+      origin_district: Колпинский
+      dest_district: Невский
