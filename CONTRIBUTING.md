@@ -27,14 +27,15 @@ class Policy:
 DEFAULT_POLICY = Policy()
 
 # rq.feed
-def load_feed(policy: Policy, path: str | Path = "clean") -> Feed: ...
+def load_feed(policy: Policy | str | Path, path: str | Path | None = None) -> Feed: ...
 
 # rq.tables
 def write_csv(path: str | Path, columns: Sequence[str], rows: Iterable[Sequence]) -> Path: ...
 ```
 
-- Любой расчёт получает фид только через `load_feed(policy)`; политика передаётся явно,
-  скрытых глобальных настроек нет. Новая политика — новое значение `Policy`, а не флаг в скрипте.
+- Расчёты получают фид через `load_feed`. Короткая форма `load_feed("clean")`
+  эквивалентна `load_feed(DEFAULT_POLICY, "clean")`. Для выбора другой политики
+  передайте объект `Policy` первым аргументом и источник вторым.
 - По умолчанию `load_feed` читает очищенный фид `data/clean/` (`path="clean"`); если его нет, нужно
   выполнить `uv run python scripts/t1_clean.py`. `path="raw"` — исходный архив без исправлений:
   он нужен только проверкам качества данных (`rq.qa`) и сравнению «до/после очистки».
@@ -68,5 +69,9 @@ def write_csv(path: str | Path, columns: Sequence[str], rows: Iterable[Sequence]
 - рисунок строится из CSV соответствующей таблицы, если она есть, а не пересчитывает её;
 - раздел отчёта в `report/sections/` подключает результат по имени файла и не содержит чисел,
   которых нет в `results/`.
+
+Для раздела 5 команда `scripts/t3_routes.py` последовательно сохраняет одну
+таблицу и строит по ней один рисунок. Режим `--comparison` отдельно
+воспроизводит выборку для сравнения политик.
 
 Утилиты `scripts/explore.py`, `scripts/make_sample_feed.py` и `scripts/t1_clean.py` (строит `data/clean/`) — не результаты и этому правилу не подчиняются.

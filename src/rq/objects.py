@@ -20,10 +20,12 @@ def load_objects(path=OBJECTS_PATH) -> dict:
     return yaml.safe_load(Path(path).read_text(encoding="utf-8"))
 
 
-def selected_days(cfg) -> dict[str, dt.date]:
+def selected_days(cfg, *, require_weekend: bool = True) -> dict[str, dt.date]:
     values = cfg.get("days")
     days = {}
     for key in ("weekday", "weekend"):
+        if key == "weekend" and not require_weekend and not values.get(key):
+            continue
         if not isinstance(values, dict) or not values.get(key):
             raise ValueError(f"Нужно указать days.{key}")
         try:
@@ -33,7 +35,7 @@ def selected_days(cfg) -> dict[str, dt.date]:
         days[key] = day
     if days["weekday"].weekday() >= 5:
         raise ValueError("В days.weekday нужна будняя дата")
-    if days["weekend"].weekday() < 5:
+    if "weekend" in days and days["weekend"].weekday() < 5:
         raise ValueError("В days.weekend нужна суббота или воскресенье")
     return days
 
