@@ -59,3 +59,20 @@ def test_feed_without_frequencies_counts_each_active_trip_once(tmp_path):
     assert all(p.records == 0 for p in check_frequencies(feed))
     rows = compare_route_days(feed, (dt.date(2026, 11, 16),))
     assert all(row.trips_with_expansion == row.trips_without_expansion for row in rows)
+
+
+def test_shared_example_comes_from_one_window(tmp_path):
+    path = tmp_path / "feed"
+    shutil.copytree(SAMPLE_FEED, path)
+    (path / "frequencies.txt").write_text(
+        "trip_id,start_time,end_time,headway_secs,exact_times\n"
+        "R1_1,06:00:00,07:00:00,300,0\n"
+        "R1_2,07:00:00,08:00:00,300,0\n"
+        "R1_3,06:00:00,07:00:00,300,0\n"
+        "R1_4,07:00:00,08:00:00,300,0\n",
+        encoding="utf-8",
+    )
+    problems = check_frequencies(load_feed(DEFAULT_POLICY, path))
+    shared = next(p for p in problems if p.problem_id == "frequencies_shared_windows")
+    assert shared.records == shared.trips == 4
+    assert shared.example_trip_ids == ("R1_1", "R1_3")

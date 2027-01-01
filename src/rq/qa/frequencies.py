@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 from rq.gtfs_tools import Feed, parse_time
 from rq.qa.calendar import FEED_DATE, active_trips_by_day, pick_typical_days, service_active
-from rq.qa.problems import Problem
+from rq.qa.problems import Problem, sample_trips
 
 CALENDAR_MODE = "ignore_end_date"
 HIGH_DAILY_COUNT = 1000
@@ -104,19 +104,27 @@ def check_frequencies(feed: Feed) -> list[Problem]:
             if end > latest_end:
                 latest_end, latest_index = end, i
 
-    def problem(code: str, description: str, indices: set[int]) -> Problem:
+    shared_indices = set()
+    shared_pair = ()
+    for indices in shared_windows.values():
+        trip_ids = {rows[i]["trip_id"] for i in indices}
+        if len(trip_ids) > 1:
+            shared_indices.update(indices)
+            if not shared_pair:
+                shared_pair = sample_trips(trip_ids)
+
+    def problem(code: str, description: str, indices: set[int], examples: tuple[str, ...] = ()) -> Problem:
         trips = {rows[i].get("trip_id") for i in indices} & feed.trips.keys()
         routes = {feed.trips[trip_id]["route_id"] for trip_id in trips}
-        return Problem(f"frequencies_{code}", description, "frequencies row", len(indices), len(trips), len(routes))
+        return Problem(f"frequencies_{code}", description, "frequencies row",
+                       len(indices), len(trips), len(routes), examples or sample_trips(trips))
 
     return [
         problem("duplicate_rows", "Полностью одинаковые строки", {i for group in groups.values() if len(group) > 1 for i in group}),
         problem("duplicate_keys", "Повтор ключа (trip_id, start_time)", {i for group in keys.values() if len(group) > 1 for i in group}),
         problem("overlapping_windows", "Окна одного trip_id пересекаются", overlaps),
-        problem("shared_windows", "Одно окно и интервал у разных trip_id маршрута, направления и сервиса", {
-            i for group in shared_windows.values()
-            if len({rows[i]["trip_id"] for i in group}) > 1 for i in group
-        }),
+        problem("shared_windows", "Одно окно и интервал у разных trip_id маршрута, направления и сервиса",
+                shared_indices, shared_pair),
         problem("trip_undefined", "trip_id отсутствует в trips.txt", unknown),
         problem("invalid_window", "Некорректное время, окно, headway_secs или лишние поля", invalid),
         problem("unusual_headway", "Положительный интервал вне 60–7200 секунд", suspicious_headway),

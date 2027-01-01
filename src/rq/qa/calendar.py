@@ -14,7 +14,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 
 from rq.gtfs_tools import Feed
-from rq.qa.problems import Problem
+from rq.qa.problems import Problem, sample_trips
 
 FEED_DATE = dt.date(2026, 12, 7)  # дата получения фида, см. data/FEED_VERSION.md
 CALENDAR_MODES = ("spec", "ignore_end_date")
@@ -84,12 +84,9 @@ def pick_typical_days(feed: Feed, activity: list[DayActivity], center: dt.date) 
 
 
 def _problem(problem_id: str, description: str, unit: str, feed: Feed, services: set[str], records: int) -> Problem:
-    stats = _service_stats(feed)
-    return Problem(
-        problem_id, description, unit, records,
-        trips=sum(stats[s][0] for s in services if s in stats),
-        routes=len(set().union(*(stats[s][1] for s in services if s in stats))),
-    )
+    trips = {tid for tid, trip in feed.trips.items() if trip["service_id"] in services}
+    routes = {feed.trips[tid]["route_id"] for tid in trips}
+    return Problem(problem_id, description, unit, records, len(trips), len(routes), sample_trips(trips))
 
 
 def check_calendar(feed: Feed, center: dt.date, radius: int = 14) -> list[Problem]:

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from rq.gtfs_tools import Feed
-from rq.qa.problems import Problem
+from rq.qa.problems import Problem, sample_trips
 
 
 VALID_DIRECTIONS = {"0", "1", "", None}
@@ -12,14 +12,14 @@ VALID_ROUTE_TYPES = {
 
 def check_routes(feed: Feed) -> list[Problem]:
     invalid_directions = [
-        trip
-        for trip in feed.trips.values()
+        trip_id
+        for trip_id, trip in feed.trips.items()
         if trip.get("direction_id") not in VALID_DIRECTIONS
     ]
 
     missing_directions = [
-        trip
-        for trip in feed.trips.values()
+        trip_id
+        for trip_id, trip in feed.trips.items()
         if trip.get("direction_id") in ("", None)
     ]
 
@@ -42,7 +42,8 @@ def check_routes(feed: Feed) -> list[Problem]:
             unit="trip row",
             records=len(invalid_directions),
             trips=len(invalid_directions),
-            routes=len({t["route_id"] for t in invalid_directions}),
+            routes=len({feed.trips[tid]["route_id"] for tid in invalid_directions}),
+            example_trip_ids=sample_trips(invalid_directions),
         ),
         Problem(
             problem_id="trip_direction_missing",
@@ -50,7 +51,8 @@ def check_routes(feed: Feed) -> list[Problem]:
             unit="trip row",
             records=len(missing_directions),
             trips=len(missing_directions),
-            routes=len({t["route_id"] for t in missing_directions}),
+            routes=len({feed.trips[tid]["route_id"] for tid in missing_directions}),
+            example_trip_ids=sample_trips(missing_directions),
         ),
         Problem(
             problem_id="route_type_invalid",
@@ -59,5 +61,6 @@ def check_routes(feed: Feed) -> list[Problem]:
             records=len(invalid_routes),
             trips=len(affected_trips),
             routes=len(invalid_routes),
+            example_trip_ids=sample_trips(affected_trips),
         )
     ]
